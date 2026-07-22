@@ -1,0 +1,82 @@
+import { prisma } from "@/lib/prisma";
+import { getSession } from "@/lib/auth";
+import { toNumber, formatDateTime } from "@/lib/utils";
+import { BOOKING_STATUS_LABELS } from "@/lib/constants";
+import type { Prisma } from "@prisma/client";
+
+export const dynamic = "force-dynamic";
+
+function csvCell(v: unknown): string {
+  const s = v == null ? "" : String(v);
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+export async function GET(req: Request) {
+  const session = await getSession();
+  if (!session) return new Response("Unauthorized", { status: 401 });
+
+  const url = new URL(req.url);
+  const q = url.searchParams.get("q")?.trim() ?? "";
+  const status = url.searchParams.get("status") ?? "";
+
+  const where: Prisma.BookingWhereInput = {};
+  if (status && status in BOOKING_STATUS_LABELS) {
+    where.status = status as Prisma.BookingWhereInput["status"];
+  }
+  if (q) {
+    where.OR = [
+      { reference: { contains: q, mode: "insensitive" } },
+      { customerName: { contains: q, mode: "insensitive" } },
+      { customerEmail: { contains: q, mode: "insensitive" } },
+      { customerPhone: { contains: q, mode: "insensitive" } },
+    ];
+  }
+
+  const bookings = await prisma.booking.findMany({
+    where,
+    orderBy: { createdAt: "desc" },
+    include: { vehicle: true, driver: true },
+  });
+
+  const headers = [
+    "Reference", "Status", "Type", "Created", "Pickup Time",
+    "Customer", "Email", "Phone", "Pickup", "Dropoff",
+    "Vehicle", "Driver", "Passengers", "Luggage",
+    "Subtotal", "Gratuity", "Taxes", "Total", "Paid", "Flight",
+  ];
+
+  const rows = bookings.map((b) =>
+    [
+      b.reference,
+      BOOKING_STATUS_LABELS[b.status] ?? b.status,
+      b.type,
+      formatDateTime(b.createdAt),
+      formatDateTime(b.pickupAt),
+      b.customerName,
+      b.customerEmail,
+      b.customerPhone,
+      b.pickupAddress,
+      b.dropoffAddress ?? "",
+      b.vehicle.name,
+      b.driver?.name ?? "",
+      b.passengers,
+      b.luggage,
+      toNumber(b.subtotal).toFixed(2),
+      toNumber(b.gratuity).toFixed(2),
+      toNumber(b.taxes).toFixed(2),
+      toNumber(b.total).toFixed(2),
+      toNumber(b.amountPaid).toFixed(2),
+      b.flightNumber ?? "",
+    ].map(csvCell).join(","),
+  );
+
+  const csv = [headers.join(","), ...rows].join("\n");
+  const filename = `miblane-bookings-${new Date().toISOString().slice(0, 10)}.csv`;
+
+  return new Response(csv, {
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${filename}"`,
+    },
+  });
+}

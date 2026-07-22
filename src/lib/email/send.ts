@@ -1,0 +1,81 @@
+import "server-only";
+import { Resend } from "resend";
+import { env } from "../env";
+import type { EmailBooking } from "./templates";
+import * as T from "./templates";
+
+let _resend: Resend | null = null;
+function client(): Resend | null {
+  if (!env.resendKey) return null;
+  if (!_resend) _resend = new Resend(env.resendKey);
+  return _resend;
+}
+
+async function deliver(to: string | string[], subject: string, html: string) {
+  const resend = client();
+  if (!resend) {
+    // No key configured — log instead of throwing so bookings never fail.
+    console.warn(`[email] RESEND_API_KEY missing — skipped "${subject}" → ${to}`);
+    return { skipped: true };
+  }
+  try {
+    const { data, error } = await resend.emails.send({
+      from: env.emailFrom,
+      to: Array.isArray(to) ? to : [to],
+      subject,
+      html,
+    });
+    if (error) {
+      console.error("[email] send error:", error);
+      return { error };
+    }
+    return { id: data?.id };
+  } catch (err) {
+    console.error("[email] send exception:", err);
+    return { error: err };
+  }
+}
+
+/** Fire-and-forget wrapper so email never blocks the request path. */
+function safe(promise: Promise<unknown>) {
+  promise.catch((e) => console.error("[email] async failure:", e));
+}
+
+export const sendEmail = {
+  bookingConfirmation(b: EmailBooking) {
+    const { subject, html } = T.bookingConfirmationEmail(b);
+    safe(deliver(b.customerEmail, subject, html));
+  },
+  paymentReceipt(b: EmailBooking, invoiceNumber: string) {
+    const { subject, html } = T.paymentReceiptEmail(b, invoiceNumber);
+    safe(deliver(b.customerEmail, subject, html));
+  },
+  rideReminder(b: EmailBooking) {
+    const { subject, html } = T.rideReminderEmail(b);
+    return deliver(b.customerEmail, subject, html);
+  },
+  driverAssigned(b: EmailBooking, driver: { name: string; phone: string }) {
+    const { subject, html } = T.driverAssignedEmail(b, driver);
+    safe(deliver(b.customerEmail, subject, html));
+  },
+  rideCompleted(b: EmailBooking) {
+    const { subject, html } = T.rideCompletedEmail(b);
+    safe(deliver(b.customerEmail, subject, html));
+  },
+  cancellation(b: EmailBooking) {
+    const { subject, html } = T.cancellationEmail(b);
+    safe(deliver(b.customerEmail, subject, html));
+  },
+  refund(b: EmailBooking, amount: number) {
+    const { subject, html } = T.refundEmail(b, amount);
+    safe(deliver(b.customerEmail, subject, html));
+  },
+  adminNewBooking(b: EmailBooking) {
+    const { subject, html } = T.adminNotificationEmail(b);
+    safe(deliver(env.emailAdmin, subject, html));
+  },
+  contactLead(lead: Parameters<typeof T.contactLeadEmail>[0]) {
+    const { subject, html } = T.contactLeadEmail(lead);
+    safe(deliver(env.emailAdmin, subject, html));
+  },
+};

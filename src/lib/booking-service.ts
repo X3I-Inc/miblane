@@ -1,0 +1,217 @@
+import "server-only";
+import { prisma } from "./prisma";
+import { generateQuote } from "./quote";
+import { generateReference, round2, toNumber } from "./utils";
+import { sendEmail } from "./email/send";
+import type { EmailBooking } from "./email/templates";
+import type { CreateBookingInput } from "./validation";
+import type { Booking, Vehicle } from "@prisma/client";
+
+export function toEmailBooking(
+  b: Booking & { vehicle?: Vehicle | null },
+): EmailBooking {
+  return {
+    reference: b.reference,
+    type: b.type,
+    customerName: b.customerName,
+    customerEmail: b.customerEmail,
+    pickupAddress: b.pickupAddress,
+    dropoffAddress: b.dropoffAddress,
+    pickupAt: b.pickupAt,
+    vehicleName: b.vehicle?.name ?? "Luxury vehicle",
+    passengers: b.passengers,
+    total: toNumber(b.total),
+    amountPaid: toNumber(b.amountPaid),
+    flightNumber: b.flightNumber,
+    meetAndGreet: b.meetAndGreet,
+  };
+}
+
+/**
+ * Recompute the authoritative quote server-side and persist a booking in
+ * AWAITING_PAYMENT. Returns the booking + the amount to charge now.
+ */
+export async function createPendingBooking(input: CreateBookingInput) {
+  const pickupAt = new Date(input.pickupAt);
+  if (Number.isNaN(pickupAt.getTime())) throw new Error("Invalid pickup date");
+
+  const quote = await generateQuote({
+    bookingType: input.bookingType,
+    vehicleId: input.vehicleId,
+    pickup: input.pickup,
+    dropoff: input.dropoff,
+    pickupAt,
+    hours: input.hours,
+    isRoundTrip: input.isRoundTrip,
+    meetAndGreet: input.meetAndGreet,
+    eventId: input.eventId,
+    gratuityPct: input.gratuityPct,
+  });
+
+  const { breakdown } = quote;
+  const chargeNow =
+    input.paymentType === "DEPOSIT" ? breakdown.depositAmount : breakdown.total;
+
+  const booking = await prisma.booking.create({
+    data: {
+      reference: generateReference(),
+      type: input.bookingType,
+      status: "AWAITING_PAYMENT",
+
+      customerName: input.customerName,
+      customerEmail: input.customerEmail.toLowerCase().trim(),
+      customerPhone: input.customerPhone,
+
+      pickupAddress: input.pickup.address,
+      pickupLat: input.pickup.lat,
+      pickupLng: input.pickup.lng,
+      dropoffAddress: input.dropoff?.address ?? null,
+      dropoffLat: input.dropoff?.lat,
+      dropoffLng: input.dropoff?.lng,
+      stops: input.stops && input.stops.length ? input.stops : undefined,
+
+      distanceMeters: quote.distanceMeters || null,
+      durationSeconds: quote.durationSeconds || null,
+
+      pickupAt,
+      hours: input.bookingType === "HOURLY" ? input.hours : null,
+
+      isRoundTrip: input.isRoundTrip,
+      returnAt: input.returnAt ? new Date(input.returnAt) : null,
+      returnPickup: input.returnPickup,
+      returnDropoff: input.returnDropoff,
+
+      flightNumber: input.flightNumber,
+      airline: input.airline,
+      terminal: input.terminal,
+      meetAndGreet: input.meetAndGreet,
+
+      passengers: input.passengers,
+      luggage: input.luggage,
+      specialRequests: input.specialRequests,
+
+      currency: breakdown.currency,
+      quoteBreakdown: breakdown as object,
+      subtotal: breakdown.subtotal,
+      gratuity: breakdown.gratuity,
+      taxes: breakdown.taxes,
+      total: breakdown.total,
+      depositAmount: breakdown.depositAmount,
+      amountPaid: 0,
+
+      vehicleId: input.vehicleId,
+      eventId: input.eventId || null,
+
+      payments: {
+        create: {
+          type: input.paymentType,
+          status: "PENDING",
+          amount: chargeNow,
+          currency: breakdown.currency,
+        },
+      },
+    },
+    include: { payments: true, vehicle: true },
+  });
+
+  return { booking, chargeNow: round2(chargeNow), breakdown };
+}
+
+async function nextInvoiceNumber(): Promise<string> {
+  const year = new Date().getFullYear();
+  const count = await prisma.invoice.count({
+    where: { number: { startsWith: `INV-${year}-` } },
+  });
+  return `INV-${year}-${String(count + 1).padStart(4, "0")}`;
+}
+
+/**
+ * Idempotently mark a booking paid: update payment, confirm booking,
+ * create invoice, and fire all confirmation emails.
+ */
+export async function confirmBookingPaid(params: {
+  bookingId: string;
+  paymentIntentId?: string | null;
+  chargeId?: string | null;
+  checkoutId?: string | null;
+  receiptUrl?: string | null;
+  amount: number;
+}) {
+  const booking = await prisma.booking.findUnique({
+    where: { id: params.bookingId },
+    include: { payments: true, vehicle: true, invoice: true },
+  });
+  if (!booking) throw new Error(`Booking ${params.bookingId} not found`);
+
+  // Idempotency — already confirmed
+  if (booking.status !== "AWAITING_PAYMENT" && booking.status !== "PENDING") {
+    return booking;
+  }
+
+  const payment =
+    booking.payments.find((p) => p.status !== "SUCCEEDED") ??
+    booking.payments[0];
+
+  const newAmountPaid = round2(toNumber(booking.amountPaid) + params.amount);
+
+  const updated = await prisma.$transaction(async (tx) => {
+    if (payment) {
+      await tx.payment.update({
+        where: { id: payment.id },
+        data: {
+          status: "SUCCEEDED",
+          stripePaymentIntentId: params.paymentIntentId ?? undefined,
+          stripeChargeId: params.chargeId ?? undefined,
+          stripeCheckoutId: params.checkoutId ?? undefined,
+          receiptUrl: params.receiptUrl ?? undefined,
+        },
+      });
+    }
+
+    const b = await tx.booking.update({
+      where: { id: booking.id },
+      data: { status: "CONFIRMED", amountPaid: newAmountPaid },
+      include: { vehicle: true },
+    });
+
+    if (!booking.invoice) {
+      const number = await nextInvoiceNumber();
+      await tx.invoice.create({
+        data: {
+          number,
+          bookingId: booking.id,
+          status: "PAID",
+          currency: booking.currency,
+          subtotal: booking.subtotal,
+          gratuity: booking.gratuity,
+          taxes: booking.taxes,
+          total: booking.total,
+          lineItems: booking.quoteBreakdown as object,
+          paidAt: new Date(),
+        },
+      });
+    }
+
+    await tx.auditLog.create({
+      data: {
+        action: "booking.paid",
+        entity: "Booking",
+        entityId: booking.id,
+        metadata: { amount: params.amount, reference: booking.reference },
+      },
+    });
+
+    return b;
+  });
+
+  const invoice = await prisma.invoice.findUnique({
+    where: { bookingId: booking.id },
+  });
+
+  const emailData = toEmailBooking(updated);
+  sendEmail.bookingConfirmation(emailData);
+  if (invoice) sendEmail.paymentReceipt(emailData, invoice.number);
+  sendEmail.adminNewBooking(emailData);
+
+  return updated;
+}

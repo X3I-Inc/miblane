@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "buildCommand": "prisma generate && prisma migrate deploy && next build",
+  "regions": ["sfo1"],
+  "crons": [
+    {
+      "path": "/api/cron/archive-events",
+      "schedule": "0 8 * * *"
+    },
+    {
+      "path": "/api/cron/ride-reminders",
+      "schedule": "0 * * * *"
+    }
+  ]
+}

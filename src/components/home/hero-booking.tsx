@@ -1,0 +1,120 @@
+"use client";
+
+import Link from "next/link";
+import Image from "next/image";
+import { useState } from "react";
+import { ArrowUpRight, Bus, Car, Plane, Users, type LucideIcon } from "lucide-react";
+import { BookingWidget } from "@/components/booking/booking-widget";
+import type { BookingType } from "@/lib/booking-draft";
+import { cn } from "@/lib/utils";
+
+const PILLS: { label: string; icon: LucideIcon; type: BookingType }[] = [
+  { label: "Chauffeur", icon: Car, type: "ONE_WAY" },
+  { label: "Airport", icon: Plane, type: "AIRPORT_TRANSFER" },
+  { label: "Minibus", icon: Bus, type: "HOURLY" },
+];
+
+/** Which pill is highlighted for the widget's current booking type. */
+function activePillFor(t: BookingType): BookingType {
+  if (t === "AIRPORT_TRANSFER") return "AIRPORT_TRANSFER";
+  if (t === "HOURLY") return "HOURLY";
+  return "ONE_WAY"; // ONE_WAY & ROUND_TRIP fall under "Chauffeur"
+}
+
+export function HeroBooking() {
+  const [type, setType] = useState<BookingType>("ONE_WAY");
+  const active = activePillFor(type);
+  const isAirport = type === "AIRPORT_TRANSFER";
+  const isMinibus = type === "HOURLY";
+
+  return (
+    <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-12">
+      {/* Left — pills, headline, booking card */}
+      <div className="animate-fade-up">
+        {/* Service pills — switch the booking mode in place (no navigation) */}
+        <div className="inline-flex flex-wrap gap-1 rounded-full border bg-card p-1 shadow-sm">
+          {PILLS.map((p) => (
+            <button
+              key={p.label}
+              type="button"
+              onClick={() => setType(p.type)}
+              aria-pressed={p.type === active}
+              className={cn(
+                "flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors",
+                p.type === active
+                  ? "bg-lavender text-foreground"
+                  : "text-muted-foreground hover:bg-accent",
+              )}
+            >
+              <p.icon className="h-3.5 w-3.5" />
+              {p.label}
+            </button>
+          ))}
+        </div>
+
+        <h1 className="mt-5 font-display text-[1.75rem] font-extrabold leading-[1.08] tracking-tight text-foreground sm:text-4xl lg:text-[2.4rem]">
+          Book Your Bay Area
+          <br />
+          Chauffeur Service
+        </h1>
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <span className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+            <Users className="h-4 w-4 text-gold" /> 1–14 passengers
+          </span>
+          <Link
+            href="/services/corporate"
+            className="flex items-center gap-1 text-sm font-semibold text-gold hover:underline"
+          >
+            For business <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+
+        <div id="book" className="mt-4 scroll-mt-24">
+          <BookingWidget controlledType={type} onTypeChange={setType} />
+        </div>
+      </div>
+
+      {/* Right — vehicle photo (crossfades to the jet in Airport mode) */}
+      <div className="relative hidden lg:block">
+        <div className="relative aspect-[7/6] overflow-hidden rounded-3xl shadow-card">
+          <Image
+            src="/hero-escalade.jpg"
+            alt="Black Cadillac Escalade overlooking the Golden Gate Bridge"
+            fill
+            priority
+            sizes="(max-width: 1024px) 0px, 45vw"
+            className={cn(
+              "object-cover transition-opacity duration-500",
+              !isAirport && !isMinibus ? "opacity-100" : "opacity-0",
+            )}
+          />
+          <Image
+            src="/hero-jet.jpg"
+            alt="Black Cadillac Escalade beside a private jet on the tarmac"
+            fill
+            sizes="(max-width: 1024px) 0px, 45vw"
+            className={cn(
+              "object-cover transition-opacity duration-500",
+              isAirport ? "opacity-100" : "opacity-0",
+            )}
+          />
+          <Image
+            src="/hero-minibus.jpg"
+            alt="Black Mercedes-Benz Sprinter minibus in the city"
+            fill
+            sizes="(max-width: 1024px) 0px, 45vw"
+            className={cn(
+              "object-cover transition-opacity duration-500",
+              isMinibus ? "opacity-100" : "opacity-0",
+            )}
+          />
+        </div>
+        <div className="absolute -bottom-4 -left-4 rounded-2xl border bg-card px-4 py-3 shadow-card">
+          <div className="text-xl font-extrabold text-foreground">5.0★</div>
+          <div className="text-[11px] text-muted-foreground">Rated by Bay Area execs</div>
+        </div>
+      </div>
+    </div>
+  );
+}

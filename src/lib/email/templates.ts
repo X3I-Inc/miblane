@@ -1,0 +1,195 @@
+/**
+ * MiB Lane transactional email templates (inline-styled HTML for broad
+ * client support). All templates share a luxury black/gold shell.
+ */
+
+import { formatCurrency, formatDateTime } from "../utils";
+import { env } from "../env";
+
+interface Money {
+  toString(): string;
+}
+
+export interface EmailBooking {
+  reference: string;
+  type: string;
+  customerName: string;
+  customerEmail: string;
+  pickupAddress: string;
+  dropoffAddress?: string | null;
+  pickupAt: Date;
+  vehicleName: string;
+  passengers: number;
+  total: Money | number | string;
+  amountPaid?: Money | number | string;
+  flightNumber?: string | null;
+  meetAndGreet?: boolean;
+}
+
+const GOLD = "#b79b64";
+const INK = "#0f0f0f";
+
+function shell(title: string, body: string): string {
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title></head>
+<body style="margin:0;background:#f4f4f4;font-family:Helvetica,Arial,sans-serif;color:${INK};">
+  <div style="max-width:600px;margin:0 auto;background:#ffffff;">
+    <div style="background:${INK};padding:28px 32px;text-align:center;">
+      <div style="color:#fff;font-size:22px;letter-spacing:6px;font-weight:600;">MiB&nbsp;LANE</div>
+      <div style="color:${GOLD};font-size:10px;letter-spacing:3px;margin-top:6px;text-transform:uppercase;">Luxury Transportation · Bay Area</div>
+    </div>
+    <div style="height:3px;background:linear-gradient(90deg,transparent,${GOLD},transparent);"></div>
+    <div style="padding:32px;">${body}</div>
+    <div style="padding:24px 32px;background:#0f0f0f;color:#8a8a8a;font-size:12px;line-height:1.6;">
+      <div style="color:#fff;letter-spacing:3px;margin-bottom:8px;">MiB LANE</div>
+      ${env.companyPhone} · <a href="mailto:${env.companyEmail}" style="color:${GOLD};text-decoration:none;">${env.companyEmail}</a><br/>
+      Serving SFO · OAK · SJC and the greater Bay Area.<br/>
+      <span style="color:#5a5a5a;">© ${new Date().getFullYear()} MiB Lane. All rights reserved.</span>
+    </div>
+  </div>
+</body></html>`;
+}
+
+function rideDetails(b: EmailBooking): string {
+  const rows: [string, string][] = [
+    ["Confirmation", b.reference],
+    ["Service", b.type.replace(/_/g, " ")],
+    ["Pickup", b.pickupAddress],
+  ];
+  if (b.dropoffAddress) rows.push(["Drop-off", b.dropoffAddress]);
+  rows.push(["Date & time", formatDateTime(b.pickupAt)]);
+  rows.push(["Vehicle", b.vehicleName]);
+  rows.push(["Passengers", String(b.passengers)]);
+  if (b.flightNumber) rows.push(["Flight", b.flightNumber]);
+  if (b.meetAndGreet) rows.push(["Meet & greet", "Included"]);
+
+  return `<table style="width:100%;border-collapse:collapse;margin:20px 0;">
+    ${rows
+      .map(
+        ([k, v]) =>
+          `<tr><td style="padding:10px 0;border-bottom:1px solid #eee;color:#888;font-size:13px;width:38%;">${k}</td>
+           <td style="padding:10px 0;border-bottom:1px solid #eee;font-size:14px;font-weight:600;">${v}</td></tr>`,
+      )
+      .join("")}
+  </table>`;
+}
+
+function heading(text: string): string {
+  return `<h1 style="font-size:22px;margin:0 0 4px;font-weight:600;">${text}</h1>`;
+}
+
+export function bookingConfirmationEmail(b: EmailBooking) {
+  const body = `
+    ${heading("Your ride is confirmed")}
+    <p style="color:#555;line-height:1.6;">Dear ${b.customerName}, thank you for choosing MiB Lane. Your chauffeur reservation is confirmed and a professional driver will be assigned ahead of your pickup.</p>
+    ${rideDetails(b)}
+    <div style="background:#faf8f3;border:1px solid #eee;border-radius:8px;padding:16px 20px;margin:16px 0;">
+      <div style="display:flex;justify-content:space-between;font-size:15px;">
+        <span style="color:#888;">Total</span>
+        <strong>${formatCurrency(Number(b.total))}</strong>
+      </div>
+    </div>
+    <a href="${env.appUrl}/booking/${b.reference}" style="display:inline-block;background:${INK};color:#fff;text-decoration:none;padding:14px 28px;border-radius:6px;font-size:14px;letter-spacing:1px;margin-top:8px;">VIEW RESERVATION</a>
+  `;
+  return { subject: `Confirmed · ${b.reference} · MiB Lane`, html: shell("Booking Confirmed", body) };
+}
+
+export function paymentReceiptEmail(b: EmailBooking, invoiceNumber: string) {
+  const body = `
+    ${heading("Payment receipt")}
+    <p style="color:#555;line-height:1.6;">We've received your payment. This message serves as your official receipt.</p>
+    <p style="color:#888;font-size:13px;">Invoice <strong style="color:${INK};">${invoiceNumber}</strong></p>
+    ${rideDetails(b)}
+    <div style="background:#faf8f3;border:1px solid #eee;border-radius:8px;padding:16px 20px;margin:16px 0;">
+      <div style="display:flex;justify-content:space-between;font-size:14px;color:#888;margin-bottom:8px;"><span>Amount paid</span><strong style="color:${INK};">${formatCurrency(Number(b.amountPaid ?? b.total))}</strong></div>
+    </div>
+  `;
+  return { subject: `Receipt · ${invoiceNumber} · MiB Lane`, html: shell("Payment Receipt", body) };
+}
+
+export function rideReminderEmail(b: EmailBooking) {
+  const body = `
+    ${heading("Your ride is tomorrow")}
+    <p style="color:#555;line-height:1.6;">Dear ${b.customerName}, this is a courtesy reminder for your upcoming chauffeured ride with MiB Lane.</p>
+    ${rideDetails(b)}
+    <p style="color:#555;line-height:1.6;">Your driver's contact details will be shared shortly before pickup. Please have your phone available.</p>
+  `;
+  return { subject: `Reminder · Your ride ${b.reference}`, html: shell("Ride Reminder", body) };
+}
+
+export function driverAssignedEmail(
+  b: EmailBooking,
+  driver: { name: string; phone: string },
+) {
+  const body = `
+    ${heading("Your chauffeur is assigned")}
+    <p style="color:#555;line-height:1.6;">Dear ${b.customerName}, your professional chauffeur has been assigned for reservation <strong>${b.reference}</strong>.</p>
+    <div style="background:#faf8f3;border:1px solid #eee;border-radius:8px;padding:16px 20px;margin:16px 0;">
+      <div style="font-size:15px;"><strong>${driver.name}</strong></div>
+      <div style="color:#888;font-size:14px;margin-top:4px;">${driver.phone}</div>
+    </div>
+    ${rideDetails(b)}
+  `;
+  return { subject: `Chauffeur assigned · ${b.reference}`, html: shell("Driver Assigned", body) };
+}
+
+export function rideCompletedEmail(b: EmailBooking) {
+  const body = `
+    ${heading("Thank you for riding with MiB Lane")}
+    <p style="color:#555;line-height:1.6;">Dear ${b.customerName}, we hope you enjoyed your journey. We'd be honored to serve you again.</p>
+    ${rideDetails(b)}
+    <a href="${env.appUrl}/#book" style="display:inline-block;background:${GOLD};color:${INK};text-decoration:none;padding:14px 28px;border-radius:6px;font-size:14px;letter-spacing:1px;margin-top:8px;">BOOK YOUR NEXT RIDE</a>
+  `;
+  return { subject: `Thank you · ${b.reference} · MiB Lane`, html: shell("Ride Completed", body) };
+}
+
+export function cancellationEmail(b: EmailBooking) {
+  const body = `
+    ${heading("Reservation cancelled")}
+    <p style="color:#555;line-height:1.6;">Dear ${b.customerName}, your reservation <strong>${b.reference}</strong> has been cancelled. If a payment was made, any eligible refund will be processed to your original payment method.</p>
+    ${rideDetails(b)}
+  `;
+  return { subject: `Cancelled · ${b.reference} · MiB Lane`, html: shell("Cancellation", body) };
+}
+
+export function refundEmail(b: EmailBooking, amount: number) {
+  const body = `
+    ${heading("Refund processed")}
+    <p style="color:#555;line-height:1.6;">Dear ${b.customerName}, a refund of <strong>${formatCurrency(amount)}</strong> has been issued for reservation <strong>${b.reference}</strong>. Please allow 5–10 business days for it to appear on your statement.</p>
+    ${rideDetails(b)}
+  `;
+  return { subject: `Refund issued · ${b.reference}`, html: shell("Refund Confirmation", body) };
+}
+
+export function adminNotificationEmail(b: EmailBooking) {
+  const body = `
+    ${heading("New booking received")}
+    <p style="color:#555;line-height:1.6;">A new reservation has been paid and confirmed.</p>
+    ${rideDetails(b)}
+    <p style="font-size:14px;">Customer: <strong>${b.customerName}</strong> · ${b.customerEmail}</p>
+    <a href="${env.appUrl}/admin/bookings" style="display:inline-block;background:${INK};color:#fff;text-decoration:none;padding:12px 24px;border-radius:6px;font-size:14px;margin-top:8px;">OPEN DASHBOARD</a>
+  `;
+  return { subject: `🔔 New booking ${b.reference} — ${formatCurrency(Number(b.total))}`, html: shell("New Booking", body) };
+}
+
+export function contactLeadEmail(lead: {
+  name: string;
+  email: string;
+  phone?: string | null;
+  company?: string | null;
+  subject?: string | null;
+  message: string;
+  isCorporate: boolean;
+}) {
+  const body = `
+    ${heading(lead.isCorporate ? "New corporate inquiry" : "New contact message")}
+    <table style="width:100%;border-collapse:collapse;margin:16px 0;">
+      <tr><td style="padding:8px 0;color:#888;width:30%;">Name</td><td style="padding:8px 0;font-weight:600;">${lead.name}</td></tr>
+      <tr><td style="padding:8px 0;color:#888;">Email</td><td style="padding:8px 0;">${lead.email}</td></tr>
+      ${lead.phone ? `<tr><td style="padding:8px 0;color:#888;">Phone</td><td style="padding:8px 0;">${lead.phone}</td></tr>` : ""}
+      ${lead.company ? `<tr><td style="padding:8px 0;color:#888;">Company</td><td style="padding:8px 0;">${lead.company}</td></tr>` : ""}
+      ${lead.subject ? `<tr><td style="padding:8px 0;color:#888;">Subject</td><td style="padding:8px 0;">${lead.subject}</td></tr>` : ""}
+    </table>
+    <div style="background:#faf8f3;border:1px solid #eee;border-radius:8px;padding:16px;color:#333;line-height:1.6;">${lead.message}</div>
+  `;
+  return { subject: `${lead.isCorporate ? "Corporate inquiry" : "Contact"} — ${lead.name}`, html: shell("New Lead", body) };
+}

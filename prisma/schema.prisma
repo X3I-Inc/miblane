@@ -1,0 +1,442 @@
+// ─────────────────────────────────────────────────────────────
+//  MiB Lane — Production Prisma Schema (PostgreSQL)
+// ─────────────────────────────────────────────────────────────
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ── Enums ─────────────────────────────────────────────────────
+
+enum AdminRole {
+  OWNER
+  MANAGER
+  DISPATCHER
+}
+
+enum BookingType {
+  ONE_WAY
+  ROUND_TRIP
+  HOURLY
+  AIRPORT_TRANSFER
+}
+
+enum BookingStatus {
+  PENDING
+  AWAITING_PAYMENT
+  CONFIRMED
+  ASSIGNED
+  DRIVER_EN_ROUTE
+  PASSENGER_ON_BOARD
+  COMPLETED
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentType {
+  DEPOSIT
+  FULL
+  BALANCE
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PAID
+  VOID
+  REFUNDED
+}
+
+enum VehicleClass {
+  SEDAN
+  SUV
+  VAN
+  SPRINTER
+  EXECUTIVE_SPRINTER
+}
+
+enum PricingRuleType {
+  BASE_FARE
+  PER_MILE
+  PER_MINUTE
+  HOURLY_RATE
+  AIRPORT_FEE
+  EVENT_SURCHARGE
+  PEAK_HOUR_MULTIPLIER
+  VEHICLE_MULTIPLIER
+  MEET_AND_GREET
+  GRATUITY_PCT
+  TAX_PCT
+  MINIMUM_FARE
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  CONVERTED
+  CLOSED
+}
+
+enum DriverStatus {
+  ACTIVE
+  INACTIVE
+  ON_TRIP
+}
+
+// ── Admin users (no customer accounts) ────────────────────────
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  name         String
+  passwordHash String
+  role         AdminRole  @default(MANAGER)
+  isActive     Boolean    @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  auditLogs    AuditLog[]
+
+  @@index([email])
+}
+
+// ── Fleet ─────────────────────────────────────────────────────
+
+model Vehicle {
+  id              String       @id @default(cuid())
+  slug            String       @unique
+  name            String
+  vehicleClass    VehicleClass
+  description     String
+  imageUrl        String
+  gallery         String[]     @default([])
+  passengers      Int
+  luggage         Int
+  amenities       String[]     @default([])
+  hourlyRate      Decimal      @db.Decimal(10, 2)
+  minHours        Int          @default(3)
+  baseFare        Decimal      @db.Decimal(10, 2)
+  perMile         Decimal      @db.Decimal(10, 2)
+  perMinute       Decimal      @db.Decimal(10, 2)
+  classMultiplier Decimal      @default(1.0) @db.Decimal(5, 2)
+  isActive        Boolean      @default(true)
+  sortOrder       Int          @default(0)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  bookings        Booking[]
+
+  @@index([isActive, sortOrder])
+}
+
+// ── Drivers ───────────────────────────────────────────────────
+
+model Driver {
+  id           String       @id @default(cuid())
+  name         String
+  phone        String
+  email        String?
+  licenseNo    String?
+  status       DriverStatus @default(ACTIVE)
+  notes        String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  bookings     Booking[]
+
+  @@index([status])
+}
+
+// ── Bookings ──────────────────────────────────────────────────
+
+model Booking {
+  id                 String        @id @default(cuid())
+  reference          String        @unique // human-friendly e.g. MIB-8F2A9C
+  type               BookingType
+  status             BookingStatus @default(PENDING)
+
+  // Customer
+  customerName       String
+  customerEmail      String
+  customerPhone      String
+
+  // Route
+  pickupAddress      String
+  pickupLat          Float?
+  pickupLng          Float?
+  dropoffAddress     String?
+  dropoffLat         Float?
+  dropoffLng         Float?
+  stops              Json?         // ordered array of {address,lat,lng}
+
+  distanceMeters     Int?
+  durationSeconds    Int?
+
+  // Schedule
+  pickupAt           DateTime
+  hours              Int?          // for HOURLY
+
+  // Round trip
+  isRoundTrip        Boolean       @default(false)
+  returnAt           DateTime?
+  returnPickup       String?
+  returnDropoff      String?
+
+  // Airport
+  flightNumber       String?
+  airline            String?
+  terminal           String?
+  meetAndGreet       Boolean       @default(false)
+
+  passengers         Int           @default(1)
+  luggage            Int           @default(0)
+  specialRequests    String?
+
+  // Pricing snapshot (immutable copy of what was quoted)
+  currency           String        @default("usd")
+  quoteBreakdown     Json          // full line-item breakdown
+  subtotal           Decimal       @db.Decimal(10, 2)
+  gratuity           Decimal       @default(0) @db.Decimal(10, 2)
+  taxes              Decimal       @default(0) @db.Decimal(10, 2)
+  total              Decimal       @db.Decimal(10, 2)
+  depositAmount      Decimal       @default(0) @db.Decimal(10, 2)
+  amountPaid         Decimal       @default(0) @db.Decimal(10, 2)
+
+  // Relations
+  vehicleId          String
+  vehicle            Vehicle       @relation(fields: [vehicleId], references: [id])
+  driverId           String?
+  driver             Driver?       @relation(fields: [driverId], references: [id])
+  eventId            String?
+  event              Event?        @relation(fields: [eventId], references: [id])
+
+  payments           Payment[]
+  invoice            Invoice?
+
+  cancelledAt        DateTime?
+  cancelReason       String?
+  adminNotes         String?
+
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  @@index([status])
+  @@index([pickupAt])
+  @@index([customerEmail])
+  @@index([reference])
+  @@index([createdAt])
+}
+
+// ── Payments ──────────────────────────────────────────────────
+
+model Payment {
+  id                    String        @id @default(cuid())
+  bookingId             String
+  booking               Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  type                  PaymentType   @default(FULL)
+  status                PaymentStatus @default(PENDING)
+  amount                Decimal       @db.Decimal(10, 2)
+  currency              String        @default("usd")
+  amountRefunded        Decimal       @default(0) @db.Decimal(10, 2)
+
+  stripeCheckoutId      String?       @unique
+  stripePaymentIntentId String?       @unique
+  stripeChargeId        String?
+  receiptUrl            String?
+
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  @@index([bookingId])
+  @@index([status])
+}
+
+// ── Invoices ──────────────────────────────────────────────────
+
+model Invoice {
+  id            String        @id @default(cuid())
+  number        String        @unique // INV-2026-0001
+  bookingId     String        @unique
+  booking       Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  status        InvoiceStatus @default(ISSUED)
+  currency      String        @default("usd")
+  subtotal      Decimal       @db.Decimal(10, 2)
+  gratuity      Decimal       @db.Decimal(10, 2)
+  taxes         Decimal       @db.Decimal(10, 2)
+  total         Decimal       @db.Decimal(10, 2)
+  lineItems     Json
+  issuedAt      DateTime      @default(now())
+  paidAt        DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([number])
+}
+
+// ── Pricing rules (admin adjustable) ──────────────────────────
+
+model PricingRule {
+  id            String          @id @default(cuid())
+  type          PricingRuleType
+  label         String
+  // numeric value: dollars, multiplier, or percent depending on type
+  value         Decimal         @db.Decimal(10, 4)
+  // optional targeting
+  vehicleClass  VehicleClass?
+  // peak window (24h local), inclusive start, exclusive end
+  peakStartMin  Int?            // minutes from midnight
+  peakEndMin    Int?
+  daysOfWeek    Int[]           @default([]) // 0=Sun..6=Sat, empty = all days
+  priority      Int             @default(0)
+  isActive      Boolean         @default(true)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([type, isActive])
+}
+
+// ── Events ────────────────────────────────────────────────────
+
+model Event {
+  id            String      @id @default(cuid())
+  slug          String      @unique
+  name          String
+  description   String
+  venue         String
+  city          String
+  imageUrl      String?
+  category      String      @default("General")
+  startDate     DateTime
+  endDate       DateTime
+  surcharge     Decimal     @default(0) @db.Decimal(10, 2)
+  status        EventStatus @default(PUBLISHED)
+  isHighlighted Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  bookings      Booking[]
+
+  @@index([status, startDate])
+  @@index([isHighlighted])
+}
+
+// ── Testimonials ──────────────────────────────────────────────
+
+model Testimonial {
+  id          String   @id @default(cuid())
+  author      String
+  role        String?
+  company     String?
+  quote       String
+  rating      Int      @default(5)
+  isPublished Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isPublished, sortOrder])
+}
+
+// ── FAQs ──────────────────────────────────────────────────────
+
+model Faq {
+  id          String   @id @default(cuid())
+  question    String
+  answer      String
+  category    String   @default("General")
+  isPublished Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isPublished, sortOrder])
+}
+
+// ── Popular routes (marketing + quick quotes) ─────────────────
+
+model Route {
+  id             String   @id @default(cuid())
+  fromLabel      String
+  toLabel        String
+  fromPlace      String
+  toPlace        String
+  estMinutes     Int
+  estMiles       Float
+  fromPrice      Decimal  @db.Decimal(10, 2)
+  imageUrl       String?
+  isPopular      Boolean  @default(true)
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([isPopular, sortOrder])
+}
+
+// ── Contact leads / corporate inquiries ───────────────────────
+
+model ContactLead {
+  id        String     @id @default(cuid())
+  name      String
+  email     String
+  phone     String?
+  company   String?
+  subject   String?
+  message   String
+  isCorporate Boolean  @default(false)
+  status    LeadStatus @default(NEW)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+// ── Settings (key/value, admin adjustable) ────────────────────
+
+model Setting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@index([key])
+}
+
+// ── Audit logs ────────────────────────────────────────────────
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  entity    String
+  entityId  String?
+  metadata  Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+}

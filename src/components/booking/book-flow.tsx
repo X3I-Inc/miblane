@@ -1,0 +1,533 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import Image from "next/image";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Briefcase,
+  Check,
+  Loader2,
+  Lock,
+  MapPin,
+  Plane,
+  Users,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { paramsToDraft } from "@/lib/booking-draft";
+import { BOOKING_TYPE_LABELS } from "@/lib/constants";
+import { formatCurrency, formatDateTime, cn } from "@/lib/utils";
+
+interface LineItem {
+  key: string;
+  label: string;
+  amount: number;
+  meta?: string;
+}
+interface Breakdown {
+  lineItems: LineItem[];
+  subtotal: number;
+  gratuity: number;
+  gratuityPct: number;
+  taxes: number;
+  total: number;
+  depositAmount: number;
+  distanceMiles: number;
+  durationMinutes: number;
+}
+interface VehicleQuote {
+  vehicle: {
+    id: string;
+    slug: string;
+    name: string;
+    vehicleClass: string;
+    description: string;
+    imageUrl: string;
+    passengers: number;
+    luggage: number;
+    amenities: string[];
+    minHours: number;
+    fitsRequest: boolean;
+  };
+  breakdown: Breakdown;
+}
+interface QuoteResponse {
+  distanceMiles: number;
+  durationMinutes: number;
+  routeSource: string;
+  isAirport: boolean;
+  quotes: VehicleQuote[];
+}
+
+const GRATUITY_OPTIONS = [0.15, 0.18, 0.2, 0.25];
+
+export function BookFlow() {
+  const sp = useSearchParams();
+  const draft = useMemo(() => paramsToDraft(sp), [sp]);
+
+  const [data, setData] = useState<QuoteResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [gratuityPct, setGratuityPct] = useState(0.2);
+  const [paymentType, setPaymentType] = useState<"FULL" | "DEPOSIT">("FULL");
+  const [submitting, setSubmitting] = useState(false);
+
+  const [form, setForm] = useState({
+    customerName: "",
+    customerEmail: "",
+    customerPhone: "",
+    specialRequests: "",
+    flightNumber: draft.flightNumber,
+    airline: draft.airline,
+    terminal: draft.terminal,
+    meetAndGreet: draft.meetAndGreet,
+  });
+
+  const fetchQuotes = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/quote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bookingType: draft.type,
+          pickup: {
+            address: draft.pickupAddress,
+            lat: draft.pickupLat,
+            lng: draft.pickupLng,
+          },
+          dropoff: draft.dropoffAddress
+            ? {
+                address: draft.dropoffAddress,
+                lat: draft.dropoffLat,
+                lng: draft.dropoffLng,
+              }
+            : undefined,
+          pickupAt: draft.pickupAt,
+          hours: draft.hours,
+          passengers: draft.passengers,
+          luggage: draft.luggage,
+          meetAndGreet: form.meetAndGreet,
+          eventId: draft.eventId || undefined,
+          gratuityPct,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Unable to fetch quote");
+      setData(json);
+      setSelectedId((cur) => cur ?? json.quotes[0]?.vehicle.id ?? null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong");
+    } finally {
+      setLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, gratuityPct, form.meetAndGreet]);
+
+  useEffect(() => {
+    fetchQuotes();
+  }, [fetchQuotes]);
+
+  const selected = data?.quotes.find((q) => q.vehicle.id === selectedId) ?? null;
+
+  const submit = async () => {
+    if (!selected) return;
+    setError(null);
+    if (!form.customerName.trim() || !form.customerEmail.trim() || !form.customerPhone.trim()) {
+      setError("Please complete your name, email, and phone.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bookingType: draft.type,
+          vehicleId: selected.vehicle.id,
+          pickup: {
+            address: draft.pickupAddress,
+            lat: draft.pickupLat,
+            lng: draft.pickupLng,
+          },
+          dropoff: draft.dropoffAddress
+            ? {
+                address: draft.dropoffAddress,
+                lat: draft.dropoffLat,
+                lng: draft.dropoffLng,
+              }
+            : undefined,
+          pickupAt: draft.pickupAt,
+          hours: draft.type === "HOURLY" ? draft.hours : undefined,
+          isRoundTrip: draft.type === "ROUND_TRIP",
+          returnAt: draft.returnAt || undefined,
+          flightNumber: form.flightNumber || undefined,
+          airline: form.airline || undefined,
+          terminal: form.terminal || undefined,
+          meetAndGreet: form.meetAndGreet,
+          passengers: draft.passengers,
+          luggage: draft.luggage,
+          specialRequests: form.specialRequests || undefined,
+          gratuityPct,
+          eventId: draft.eventId || undefined,
+          customerName: form.customerName,
+          customerEmail: form.customerEmail,
+          customerPhone: form.customerPhone,
+          paymentType,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Unable to start checkout");
+      window.location.href = json.url;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Checkout failed");
+      setSubmitting(false);
+    }
+  };
+
+  const chargeNow =
+    selected &&
+    (paymentType === "DEPOSIT"
+      ? selected.breakdown.depositAmount
+      : selected.breakdown.total);
+
+  return (
+    <div className="grid gap-8 lg:grid-cols-[1.4fr_1fr]">
+      {/* ── Left: trip + vehicle selection ── */}
+      <div>
+        <Link
+          href="/#book"
+          className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" /> Edit trip details
+        </Link>
+
+        {/* Trip summary */}
+        <div className="rounded-xl border bg-card p-5">
+          <div className="flex items-center justify-between">
+            <Badge variant="gold">{BOOKING_TYPE_LABELS[draft.type]}</Badge>
+            {data && (
+              <span className="text-xs text-muted-foreground">
+                {draft.type !== "HOURLY"
+                  ? `~${data.distanceMiles} mi · ~${data.durationMinutes} min`
+                  : `${draft.hours} hours`}
+              </span>
+            )}
+          </div>
+          <div className="mt-4 space-y-3 text-sm">
+            <div className="flex gap-3">
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
+              <div>
+                <div className="text-xs text-muted-foreground">Pickup</div>
+                <div className="font-medium">{draft.pickupAddress}</div>
+              </div>
+            </div>
+            {draft.dropoffAddress && (
+              <div className="flex gap-3">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
+                <div>
+                  <div className="text-xs text-muted-foreground">Drop-off</div>
+                  <div className="font-medium">{draft.dropoffAddress}</div>
+                </div>
+              </div>
+            )}
+            <div className="flex flex-wrap gap-x-6 gap-y-1 text-muted-foreground">
+              <span>{formatDateTime(draft.pickupAt)}</span>
+              <span className="flex items-center gap-1">
+                <Users className="h-3.5 w-3.5" /> {draft.passengers}
+              </span>
+              <span className="flex items-center gap-1">
+                <Briefcase className="h-3.5 w-3.5" /> {draft.luggage}
+              </span>
+              {draft.flightNumber && (
+                <span className="flex items-center gap-1">
+                  <Plane className="h-3.5 w-3.5" /> {draft.flightNumber}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Vehicle selection */}
+        <h2 className="mb-4 mt-8 font-serif text-2xl font-semibold">
+          Select Your Vehicle
+        </h2>
+
+        {loading && (
+          <div className="flex items-center gap-2 py-16 text-muted-foreground">
+            <Loader2 className="h-5 w-5 animate-spin" /> Calculating your fixed
+            price…
+          </div>
+        )}
+
+        {error && !loading && (
+          <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">
+            {error}
+          </div>
+        )}
+
+        <div className="space-y-4">
+          {data?.quotes.map((q) => {
+            const isSel = q.vehicle.id === selectedId;
+            return (
+              <button
+                key={q.vehicle.id}
+                type="button"
+                onClick={() => setSelectedId(q.vehicle.id)}
+                className={cn(
+                  "flex w-full gap-4 rounded-xl border bg-card p-4 text-left transition-all",
+                  isSel
+                    ? "border-gold ring-2 ring-gold/30"
+                    : "hover:border-foreground/30",
+                  !q.vehicle.fitsRequest && "opacity-60",
+                )}
+              >
+                <div className="relative h-24 w-36 shrink-0 overflow-hidden rounded-lg bg-secondary">
+                  <Image
+                    src={q.vehicle.imageUrl}
+                    alt={q.vehicle.name}
+                    fill
+                    sizes="150px"
+                    className="object-cover"
+                  />
+                </div>
+                <div className="flex flex-1 flex-col">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="font-serif text-lg font-semibold">
+                        {q.vehicle.name}
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-3 text-xs text-muted-foreground">
+                        <span className="flex items-center gap-1">
+                          <Users className="h-3 w-3" /> {q.vehicle.passengers}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <Briefcase className="h-3 w-3" /> {q.vehicle.luggage}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-serif text-xl font-semibold">
+                        {formatCurrency(q.breakdown.total)}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground">
+                        all-inclusive
+                      </div>
+                    </div>
+                  </div>
+                  {!q.vehicle.fitsRequest && (
+                    <span className="mt-1 text-[11px] font-medium text-amber-600">
+                      Below requested capacity
+                    </span>
+                  )}
+                  {isSel && (
+                    <span className="mt-auto inline-flex items-center gap-1 text-xs font-medium text-gold">
+                      <Check className="h-3.5 w-3.5" /> Selected
+                    </span>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* ── Right: fare + checkout ── */}
+      <div className="lg:sticky lg:top-28 lg:self-start">
+        <div className="rounded-xl border bg-card p-6 shadow-sm">
+          <h3 className="font-serif text-xl font-semibold">Your Reservation</h3>
+
+          {selected ? (
+            <>
+              <div className="mt-4 space-y-1.5 text-sm">
+                {selected.breakdown.lineItems.map((li) => (
+                  <div key={li.key} className="flex justify-between">
+                    <span className="text-muted-foreground">
+                      {li.label}
+                      {li.meta && (
+                        <span className="ml-1 text-xs opacity-70">({li.meta})</span>
+                      )}
+                    </span>
+                    <span>{formatCurrency(li.amount)}</span>
+                  </div>
+                ))}
+                <div className="flex justify-between border-t pt-2">
+                  <span className="text-muted-foreground">Subtotal</span>
+                  <span>{formatCurrency(selected.breakdown.subtotal)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">
+                    Gratuity ({Math.round(gratuityPct * 100)}%)
+                  </span>
+                  <span>{formatCurrency(selected.breakdown.gratuity)}</span>
+                </div>
+                {selected.breakdown.taxes > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Taxes & fees</span>
+                    <span>{formatCurrency(selected.breakdown.taxes)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between border-t pt-2 text-base font-semibold">
+                  <span>Total</span>
+                  <span>{formatCurrency(selected.breakdown.total)}</span>
+                </div>
+              </div>
+
+              {/* Gratuity selector */}
+              <div className="mt-5">
+                <Label className="mb-2 block">Gratuity</Label>
+                <div className="grid grid-cols-4 gap-2">
+                  {GRATUITY_OPTIONS.map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => setGratuityPct(g)}
+                      className={cn(
+                        "rounded-md border py-2 text-sm transition-colors",
+                        gratuityPct === g
+                          ? "border-gold bg-gold/10 font-semibold text-gold"
+                          : "hover:bg-accent",
+                      )}
+                    >
+                      {Math.round(g * 100)}%
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Payment type */}
+              <div className="mt-5">
+                <Label className="mb-2 block">Payment</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentType("FULL")}
+                    className={cn(
+                      "rounded-md border p-3 text-left text-sm transition-colors",
+                      paymentType === "FULL"
+                        ? "border-gold bg-gold/10"
+                        : "hover:bg-accent",
+                    )}
+                  >
+                    <div className="font-medium">Pay in full</div>
+                    <div className="text-xs text-muted-foreground">
+                      {formatCurrency(selected.breakdown.total)}
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentType("DEPOSIT")}
+                    className={cn(
+                      "rounded-md border p-3 text-left text-sm transition-colors",
+                      paymentType === "DEPOSIT"
+                        ? "border-gold bg-gold/10"
+                        : "hover:bg-accent",
+                    )}
+                  >
+                    <div className="font-medium">25% deposit</div>
+                    <div className="text-xs text-muted-foreground">
+                      {formatCurrency(selected.breakdown.depositAmount)} now
+                    </div>
+                  </button>
+                </div>
+              </div>
+
+              {/* Contact form */}
+              <div className="mt-6 space-y-3">
+                <div>
+                  <Label htmlFor="name" className="mb-1 block">Full name</Label>
+                  <Input
+                    id="name"
+                    value={form.customerName}
+                    onChange={(e) => setForm({ ...form, customerName: e.target.value })}
+                    placeholder="Jane Doe"
+                  />
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor="email" className="mb-1 block">Email</Label>
+                    <Input
+                      id="email"
+                      type="email"
+                      value={form.customerEmail}
+                      onChange={(e) => setForm({ ...form, customerEmail: e.target.value })}
+                      placeholder="you@email.com"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="phone" className="mb-1 block">Phone</Label>
+                    <Input
+                      id="phone"
+                      type="tel"
+                      value={form.customerPhone}
+                      onChange={(e) => setForm({ ...form, customerPhone: e.target.value })}
+                      placeholder="(415) 555-0100"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <Label htmlFor="notes" className="mb-1 block">Special requests</Label>
+                  <Textarea
+                    id="notes"
+                    value={form.specialRequests}
+                    onChange={(e) => setForm({ ...form, specialRequests: e.target.value })}
+                    placeholder="Child seat, extra stops, signage, preferences…"
+                  />
+                </div>
+                {(draft.type === "AIRPORT_TRANSFER" || draft.flightNumber) && (
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={form.meetAndGreet}
+                      onChange={(e) => setForm({ ...form, meetAndGreet: e.target.checked })}
+                      className="h-4 w-4 accent-[hsl(var(--gold))]"
+                    />
+                    Add in-terminal meet &amp; greet
+                  </label>
+                )}
+              </div>
+
+              {error && !submitting && (
+                <p className="mt-3 text-sm text-destructive">{error}</p>
+              )}
+
+              <Button
+                variant="gold"
+                size="lg"
+                className="mt-5 w-full"
+                onClick={submit}
+                disabled={submitting || loading}
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" /> Redirecting…
+                  </>
+                ) : (
+                  <>
+                    <Lock className="h-4 w-4" />
+                    Pay {chargeNow ? formatCurrency(chargeNow) : ""} & Confirm
+                  </>
+                )}
+              </Button>
+              <p className="mt-3 text-center text-xs text-muted-foreground">
+                Secured by Stripe · Your booking is confirmed once payment
+                succeeds.
+              </p>
+            </>
+          ) : (
+            <p className="mt-4 text-sm text-muted-foreground">
+              Select a vehicle to see your fare.
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

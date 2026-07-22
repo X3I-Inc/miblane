@@ -1,0 +1,91 @@
+import { NextResponse } from "next/server";
+import { createBookingSchema } from "@/lib/validation";
+import { createPendingBooking } from "@/lib/booking-service";
+import { getStripe, DOLLARS_TO_CENTS } from "@/lib/stripe";
+import { env } from "@/lib/env";
+import { rateLimit, getClientIp } from "@/lib/rate-limit";
+import { formatDateTime } from "@/lib/utils";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function POST(req: Request) {
+  const ip = getClientIp(req.headers);
+  const rl = rateLimit(`checkout:${ip}`, 8, 60_000);
+  if (!rl.success) {
+    return NextResponse.json(
+      { error: "Too many attempts. Please wait a moment." },
+      { status: 429 },
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
+
+  const parsed = createBookingSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Please review your details.", issues: parsed.error.flatten() },
+      { status: 422 },
+    );
+  }
+
+  try {
+    const { booking, chargeNow } = await createPendingBooking(parsed.data);
+
+    const stripe = getStripe();
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      customer_email: booking.customerEmail,
+      client_reference_id: booking.id,
+      metadata: {
+        bookingId: booking.id,
+        reference: booking.reference,
+        paymentType: parsed.data.paymentType,
+      },
+      payment_intent_data: {
+        metadata: { bookingId: booking.id, reference: booking.reference },
+        description: `MiB Lane ${booking.reference} — ${booking.type.replace(/_/g, " ")}`,
+      },
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: booking.currency,
+            unit_amount: DOLLARS_TO_CENTS(chargeNow),
+            product_data: {
+              name:
+                parsed.data.paymentType === "DEPOSIT"
+                  ? `MiB Lane Reservation Deposit — ${booking.reference}`
+                  : `MiB Lane Chauffeur Service — ${booking.reference}`,
+              description: `${booking.vehicle?.name ?? "Luxury vehicle"} · ${formatDateTime(booking.pickupAt)}`,
+            },
+          },
+        },
+      ],
+      success_url: `${env.appUrl}/booking/${booking.reference}?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${env.appUrl}/book?canceled=1`,
+      expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
+    });
+
+    // Store checkout id on the payment for reconciliation
+    await import("@/lib/prisma").then(({ prisma }) =>
+      prisma.payment.updateMany({
+        where: { bookingId: booking.id, status: "PENDING" },
+        data: { stripeCheckoutId: session.id },
+      }),
+    );
+
+    return NextResponse.json({ url: session.url, reference: booking.reference });
+  } catch (err) {
+    console.error("[checkout] error", err);
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Unable to start checkout" },
+      { status: 500 },
+    );
+  }
+}

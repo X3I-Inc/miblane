@@ -1,0 +1,144 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Light, airy canvas (Bookinglane-style) */
+    --background: 0 0% 97%;
+    --foreground: 0 0% 8%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 8%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 8%;
+
+    /* Primary = near-black (buttons / headings) */
+    --primary: 0 0% 8%;
+    --primary-foreground: 0 0% 98%;
+
+    --secondary: 0 0% 94%;
+    --secondary-foreground: 0 0% 9%;
+
+    --muted: 0 0% 94%;
+    --muted-foreground: 0 0% 42%;
+
+    --accent: 240 12% 95%;
+    --accent-foreground: 0 0% 9%;
+
+    --destructive: 0 72% 45%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 0 0% 90%;
+    --input: 0 0% 88%;
+    --ring: 243 75% 58%;
+
+    /* Accent (token name kept as `gold`) — indigo / blue-violet CTA color.
+       Flipped to white inside dark sections via the scoped override below. */
+    --gold: 243 75% 58%;
+    --gold-foreground: 0 0% 100%;
+
+    /* Soft indigo tint for the active service pill */
+    --lavender: 243 55% 95%;
+
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    --background: 0 0% 4%;
+    --foreground: 0 0% 96%;
+
+    --card: 0 0% 7%;
+    --card-foreground: 0 0% 96%;
+
+    --popover: 0 0% 7%;
+    --popover-foreground: 0 0% 96%;
+
+    --primary: 0 0% 98%;
+    --primary-foreground: 0 0% 7%;
+
+    --secondary: 0 0% 12%;
+    --secondary-foreground: 0 0% 96%;
+
+    --muted: 0 0% 12%;
+    --muted-foreground: 0 0% 62%;
+
+    --accent: 0 0% 15%;
+    --accent-foreground: 0 0% 96%;
+
+    --destructive: 0 62% 45%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 0 0% 16%;
+    --input: 0 0% 20%;
+    --ring: 40 33% 52%;
+
+    --gold: 40 38% 58%;
+    --gold-foreground: 0 0% 7%;
+  }
+}
+
+@layer base {
+  /* On dark surfaces the black accent would vanish — flip it to white so
+     eyebrows, icons, hairlines, and CTA buttons stay legible. */
+  .gradient-obsidian,
+  .bg-obsidian {
+    --gold: 0 0% 100%;
+    --gold-foreground: 0 0% 10%;
+  }
+
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+  ::selection {
+    @apply bg-gold/30;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+  .tracking-luxe {
+    letter-spacing: 0.18em;
+  }
+  .bg-obsidian {
+    background-color: hsl(0 0% 5%);
+  }
+  .gradient-obsidian {
+    background-image: linear-gradient(
+      160deg,
+      hsl(0 0% 8%) 0%,
+      hsl(0 0% 4%) 55%,
+      hsl(0 0% 2%) 100%
+    );
+  }
+  .gold-line {
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      hsl(var(--gold) / 0.8),
+      transparent
+    );
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .bg-lavender {
+    background-color: hsl(var(--lavender));
+  }
+  .shadow-card {
+    box-shadow:
+      0 1px 2px rgba(16, 16, 16, 0.04),
+      0 12px 40px -12px rgba(16, 16, 16, 0.12);
+  }
+}

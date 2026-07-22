@@ -1,0 +1,80 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { generateFleetQuotes } from "@/lib/quote";
+import { placeSchema } from "@/lib/validation";
+import { rateLimit, getClientIp } from "@/lib/rate-limit";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const schema = z
+  .object({
+    bookingType: z.enum(["ONE_WAY", "ROUND_TRIP", "HOURLY", "AIRPORT_TRANSFER"]),
+    pickup: placeSchema,
+    dropoff: placeSchema.optional(),
+    pickupAt: z.string().min(1),
+    hours: z.number().int().min(1).max(24).optional(),
+    passengers: z.number().int().min(1).max(14).default(1),
+    luggage: z.number().int().min(0).max(30).default(0),
+    meetAndGreet: z.boolean().optional(),
+    eventId: z.string().optional(),
+    gratuityPct: z.number().min(0).max(0.5).optional(),
+  })
+  .refine((d) => (d.bookingType === "HOURLY" ? !!d.hours : !!d.dropoff?.address), {
+    message: "Drop-off required",
+    path: ["dropoff"],
+  });
+
+export async function POST(req: Request) {
+  const ip = getClientIp(req.headers);
+  const rl = rateLimit(`quote:${ip}`, 30, 60_000);
+  if (!rl.success) {
+    return NextResponse.json(
+      { error: "Too many requests. Please slow down." },
+      { status: 429 },
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
+
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Invalid input", issues: parsed.error.flatten() },
+      { status: 422 },
+    );
+  }
+
+  const d = parsed.data;
+  const pickupAt = new Date(d.pickupAt);
+  if (Number.isNaN(pickupAt.getTime())) {
+    return NextResponse.json({ error: "Invalid pickup date" }, { status: 422 });
+  }
+
+  try {
+    const result = await generateFleetQuotes({
+      bookingType: d.bookingType,
+      pickup: d.pickup,
+      dropoff: d.dropoff,
+      pickupAt,
+      hours: d.hours,
+      passengers: d.passengers,
+      luggage: d.luggage,
+      meetAndGreet: d.meetAndGreet,
+      eventId: d.eventId,
+      gratuityPct: d.gratuityPct,
+    });
+    return NextResponse.json(result);
+  } catch (err) {
+    console.error("[quote] error", err);
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Unable to generate quote" },
+      { status: 500 },
+    );
+  }
+}

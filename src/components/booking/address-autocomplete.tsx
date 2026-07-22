@@ -1,0 +1,88 @@
+"use client";
+
+import { useRef } from "react";
+import { Autocomplete } from "@react-google-maps/api";
+import { MapPin } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { useMaps } from "./maps-loader";
+import { SERVICE_AREA_BOUNDS } from "@/lib/constants";
+
+export interface PlaceValue {
+  address: string;
+  lat?: number;
+  lng?: number;
+}
+
+export function AddressAutocomplete({
+  value,
+  onChange,
+  placeholder,
+  id,
+  bare = false,
+}: {
+  value: PlaceValue;
+  onChange: (v: PlaceValue) => void;
+  placeholder?: string;
+  id?: string;
+  /** Borderless, iconless style for use inside a grouped field container. */
+  bare?: boolean;
+}) {
+  const { isLoaded } = useMaps();
+  const acRef = useRef<google.maps.places.Autocomplete | null>(null);
+
+  const handlePlaceChanged = () => {
+    const place = acRef.current?.getPlace();
+    if (!place) return;
+    const loc = place.geometry?.location;
+    onChange({
+      address: place.formatted_address || place.name || value.address,
+      lat: loc?.lat(),
+      lng: loc?.lng(),
+    });
+  };
+
+  const field = bare ? (
+    <Input
+      id={id}
+      className="h-auto border-0 bg-transparent px-0 py-0 text-sm font-medium shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+      placeholder={placeholder}
+      value={value.address}
+      onChange={(e) => onChange({ ...value, address: e.target.value })}
+      autoComplete="off"
+    />
+  ) : (
+    <div className="relative">
+      <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gold" />
+      <Input
+        id={id}
+        className="pl-9"
+        placeholder={placeholder}
+        value={value.address}
+        onChange={(e) => onChange({ ...value, address: e.target.value })}
+        autoComplete="off"
+      />
+    </div>
+  );
+
+  if (!isLoaded) return field;
+
+  return (
+    <Autocomplete
+      onLoad={(ac) => {
+        acRef.current = ac;
+        ac.setComponentRestrictions({ country: ["us"] });
+        ac.setBounds(
+          new google.maps.LatLngBounds(
+            { lat: SERVICE_AREA_BOUNDS.south, lng: SERVICE_AREA_BOUNDS.west },
+            { lat: SERVICE_AREA_BOUNDS.north, lng: SERVICE_AREA_BOUNDS.east },
+          ),
+        );
+        ac.setOptions({ strictBounds: false });
+      }}
+      onPlaceChanged={handlePlaceChanged}
+      fields={["formatted_address", "geometry.location", "name"]}
+    >
+      {field}
+    </Autocomplete>
+  );
+}
