@@ -3,9 +3,10 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { ArrowUpRight, Bus, Car, Plane, Users, type LucideIcon } from "lucide-react";
 import { BookingWidget } from "@/components/booking/booking-widget";
-import type { BookingType } from "@/lib/booking-draft";
+import { paramsToDraft, type BookingType } from "@/lib/booking-draft";
 import { cn } from "@/lib/utils";
 
 const PILLS: { label: string; icon: LucideIcon; type: BookingType }[] = [
@@ -22,7 +23,9 @@ function activePillFor(t: BookingType): BookingType {
 }
 
 export function HeroBooking() {
-  const [type, setType] = useState<BookingType>("ONE_WAY");
+  const sp = useSearchParams();
+  const [initialDraft] = useState(() => paramsToDraft(sp));
+  const [type, setType] = useState<BookingType>(initialDraft.type);
   const active = activePillFor(type);
   const isAirport = type === "AIRPORT_TRANSFER";
   const isMinibus = type === "HOURLY";
@@ -71,7 +74,11 @@ export function HeroBooking() {
         </div>
 
         <div id="book" className="mt-4 scroll-mt-24">
-          <BookingWidget controlledType={type} onTypeChange={setType} />
+          <BookingWidget
+            controlledType={type}
+            onTypeChange={setType}
+            initialDraft={initialDraft}
+          />
         </div>
       </div>
 

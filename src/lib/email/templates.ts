@@ -15,6 +15,7 @@ export interface EmailBooking {
   type: string;
   customerName: string;
   customerEmail: string;
+  customerPhone?: string | null;
   pickupAddress: string;
   dropoffAddress?: string | null;
   pickupAt: Date;
@@ -165,8 +166,7 @@ export function adminNotificationEmail(b: EmailBooking) {
     ${heading("New booking received")}
     <p style="color:#555;line-height:1.6;">A new reservation has been paid and confirmed.</p>
     ${rideDetails(b)}
-    <p style="font-size:14px;">Customer: <strong>${b.customerName}</strong> · ${b.customerEmail}</p>
-    <a href="${env.appUrl}/admin/bookings" style="display:inline-block;background:${INK};color:#fff;text-decoration:none;padding:12px 24px;border-radius:6px;font-size:14px;margin-top:8px;">OPEN DASHBOARD</a>
+    <p style="font-size:14px;">Customer: <strong>${b.customerName}</strong> · ${b.customerEmail}${b.customerPhone ? ` · ${b.customerPhone}` : ""}</p>
   `;
   return { subject: `🔔 New booking ${b.reference} — ${formatCurrency(Number(b.total))}`, html: shell("New Booking", body) };
 }

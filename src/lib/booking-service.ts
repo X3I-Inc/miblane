@@ -15,6 +15,7 @@ export function toEmailBooking(
     type: b.type,
     customerName: b.customerName,
     customerEmail: b.customerEmail,
+    customerPhone: b.customerPhone,
     pickupAddress: b.pickupAddress,
     dropoffAddress: b.dropoffAddress,
     pickupAt: b.pickupAt,

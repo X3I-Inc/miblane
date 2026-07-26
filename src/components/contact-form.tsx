@@ -1,18 +1,29 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { submitContact, type ContactState } from "@/lib/actions/contact";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { COUNTRY_CODES } from "@/lib/constants";
 
 export function ContactForm() {
   const [state, action, pending] = useActionState<ContactState, FormData>(
     submitContact,
     {},
   );
+  const [phoneCountry, setPhoneCountry] = useState("US");
+  const selectedCountry =
+    COUNTRY_CODES.find((c) => c.iso === phoneCountry) ?? COUNTRY_CODES[0];
 
   if (state.ok) {
     return (
@@ -39,7 +50,32 @@ export function ContactForm() {
         </div>
         <div>
           <Label htmlFor="phone" className="mb-1.5 block">Phone</Label>
-          <Input id="phone" name="phone" type="tel" />
+          <div className="flex gap-2">
+            <input type="hidden" name="phoneCountry" value={phoneCountry} />
+            <Select value={phoneCountry} onValueChange={setPhoneCountry}>
+              <SelectTrigger className="h-10 w-[104px] shrink-0">
+                <SelectValue>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className={`fi fi-${selectedCountry.iso.toLowerCase()} rounded-[2px]`}
+                    />
+                    {selectedCountry.dial}
+                  </span>
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {COUNTRY_CODES.map((c) => (
+                  <SelectItem key={c.iso} value={c.iso}>
+                    <span className="inline-flex items-center gap-2">
+                      <span className={`fi fi-${c.iso.toLowerCase()} rounded-[2px]`} />
+                      {c.name} ({c.dial})
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Input id="phone" name="phone" type="tel" className="flex-1" />
+          </div>
         </div>
         <div>
           <Label htmlFor="company" className="mb-1.5 block">Company</Label>

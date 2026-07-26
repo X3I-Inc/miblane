@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -19,8 +19,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { paramsToDraft } from "@/lib/booking-draft";
-import { BOOKING_TYPE_LABELS } from "@/lib/constants";
+import { BOOKING_TYPE_LABELS, COUNTRY_CODES } from "@/lib/constants";
 import { formatCurrency, formatDateTime, cn } from "@/lib/utils";
 
 interface LineItem {
@@ -65,10 +72,20 @@ interface QuoteResponse {
 }
 
 const GRATUITY_OPTIONS = [0.15, 0.18, 0.2, 0.25];
+/** sessionStorage fallback so a trip survives even if the URL loses its
+ * query params on the way back from Stripe (bfcache eviction, redirect
+ * quirks, etc). The URL stays the source of truth whenever it's present. */
+const DRAFT_STORAGE_KEY = "miblane:lastBookingParams";
 
 export function BookFlow() {
+  const router = useRouter();
   const sp = useSearchParams();
   const draft = useMemo(() => paramsToDraft(sp), [sp]);
+  const missingTrip =
+    !draft.pickupAddress.trim() ||
+    !draft.pickupAt ||
+    Number.isNaN(new Date(draft.pickupAt).getTime());
+  const [recovering, setRecovering] = useState(missingTrip);
 
   const [data, setData] = useState<QuoteResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -81,6 +98,7 @@ export function BookFlow() {
   const [form, setForm] = useState({
     customerName: "",
     customerEmail: "",
+    phoneCountry: "US",
     customerPhone: "",
     specialRequests: "",
     flightNumber: draft.flightNumber,
@@ -122,7 +140,18 @@ export function BookFlow() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Unable to fetch quote");
       setData(json);
-      setSelectedId((cur) => cur ?? json.quotes[0]?.vehicle.id ?? null);
+      setSelectedId((cur) => {
+        const curStillValid = cur
+          ? json.quotes.find(
+              (q: VehicleQuote) => q.vehicle.id === cur && q.vehicle.fitsRequest,
+            )
+          : null;
+        if (curStillValid) return cur;
+        const firstFitting = json.quotes.find(
+          (q: VehicleQuote) => q.vehicle.fitsRequest,
+        );
+        return firstFitting?.vehicle.id ?? json.quotes[0]?.vehicle.id ?? null;
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
     } finally {
@@ -132,15 +161,55 @@ export function BookFlow() {
   }, [draft, gratuityPct, form.meetAndGreet]);
 
   useEffect(() => {
+    if (missingTrip) {
+      setLoading(false);
+      return;
+    }
     fetchQuotes();
-  }, [fetchQuotes]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetchQuotes, missingTrip]);
+
+  // Keep a fallback copy of the last valid trip so it can survive the URL
+  // losing its query string (see DRAFT_STORAGE_KEY above).
+  useEffect(() => {
+    if (missingTrip) return;
+    try {
+      sessionStorage.setItem(DRAFT_STORAGE_KEY, sp.toString());
+    } catch {
+      // sessionStorage unavailable (private mode, etc) — fine, just no fallback
+    }
+  }, [missingTrip, sp]);
+
+  // If we land here with no trip in the URL, try to recover it before
+  // giving up and showing the "start over" screen.
+  useEffect(() => {
+    if (!missingTrip) return;
+    let stored: string | null = null;
+    try {
+      stored = sessionStorage.getItem(DRAFT_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    if (stored) {
+      router.replace(`/book?${stored}`);
+    } else {
+      setRecovering(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [missingTrip]);
 
   const selected = data?.quotes.find((q) => q.vehicle.id === selectedId) ?? null;
+
+  const selectedCountry =
+    COUNTRY_CODES.find((c) => c.iso === form.phoneCountry) ?? COUNTRY_CODES[0];
+  const fullPhone = form.customerPhone.trim()
+    ? `${selectedCountry.dial} ${form.customerPhone.trim()}`
+    : "";
 
   const submit = async () => {
     if (!selected) return;
     setError(null);
-    if (!form.customerName.trim() || !form.customerEmail.trim() || !form.customerPhone.trim()) {
+    if (!form.customerName.trim() || !form.customerEmail.trim() || !fullPhone) {
       setError("Please complete your name, email, and phone.");
       return;
     }
@@ -179,7 +248,7 @@ export function BookFlow() {
           eventId: draft.eventId || undefined,
           customerName: form.customerName,
           customerEmail: form.customerEmail,
-          customerPhone: form.customerPhone,
+          customerPhone: fullPhone,
           paymentType,
         }),
       });
@@ -198,12 +267,42 @@ export function BookFlow() {
       ? selected.breakdown.depositAmount
       : selected.breakdown.total);
 
+  if (missingTrip && recovering) {
+    return (
+      <div className="flex items-center justify-center gap-2 py-32 text-muted-foreground">
+        <Loader2 className="h-5 w-5 animate-spin" /> Restoring your trip…
+      </div>
+    );
+  }
+
+  if (missingTrip) {
+    return (
+      <div className="mx-auto max-w-md py-24 text-center">
+        <h2 className="font-serif text-2xl font-semibold">
+          We lost your trip details
+        </h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          This can happen after navigating back from payment. Please start
+          your booking again — it only takes a moment.
+        </p>
+        <Button
+          variant="gold"
+          size="lg"
+          className="mt-6"
+          onClick={() => router.push("/#book")}
+        >
+          Start a new booking
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <div className="grid gap-8 lg:grid-cols-[1.4fr_1fr]">
       {/* ── Left: trip + vehicle selection ── */}
       <div>
         <Link
-          href="/#book"
+          href={`/?${sp.toString()}#book`}
           className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" /> Edit trip details
@@ -276,17 +375,21 @@ export function BookFlow() {
         <div className="space-y-4">
           {data?.quotes.map((q) => {
             const isSel = q.vehicle.id === selectedId;
+            const fits = q.vehicle.fitsRequest;
             return (
               <button
                 key={q.vehicle.id}
                 type="button"
-                onClick={() => setSelectedId(q.vehicle.id)}
+                disabled={!fits}
+                aria-disabled={!fits}
+                onClick={() => fits && setSelectedId(q.vehicle.id)}
                 className={cn(
                   "flex w-full gap-4 rounded-xl border bg-card p-4 text-left transition-all",
-                  isSel
-                    ? "border-gold ring-2 ring-gold/30"
-                    : "hover:border-foreground/30",
-                  !q.vehicle.fitsRequest && "opacity-60",
+                  fits
+                    ? isSel
+                      ? "border-gold ring-2 ring-gold/30"
+                      : "hover:border-foreground/30"
+                    : "cursor-not-allowed opacity-50",
                 )}
               >
                 <div className="relative h-24 w-36 shrink-0 overflow-hidden rounded-lg bg-secondary">
@@ -322,7 +425,7 @@ export function BookFlow() {
                       </div>
                     </div>
                   </div>
-                  {!q.vehicle.fitsRequest && (
+                  {!fits && (
                     <span className="mt-1 text-[11px] font-medium text-amber-600">
                       Below requested capacity
                     </span>
@@ -463,13 +566,41 @@ export function BookFlow() {
                   </div>
                   <div>
                     <Label htmlFor="phone" className="mb-1 block">Phone</Label>
-                    <Input
-                      id="phone"
-                      type="tel"
-                      value={form.customerPhone}
-                      onChange={(e) => setForm({ ...form, customerPhone: e.target.value })}
-                      placeholder="(415) 555-0100"
-                    />
+                    <div className="flex gap-2">
+                      <Select
+                        value={form.phoneCountry}
+                        onValueChange={(v) => setForm({ ...form, phoneCountry: v })}
+                      >
+                        <SelectTrigger className="w-[104px] shrink-0">
+                          <SelectValue>
+                            <span className="inline-flex items-center gap-1.5">
+                              <span
+                                className={`fi fi-${selectedCountry.iso.toLowerCase()} rounded-[2px]`}
+                              />
+                              {selectedCountry.dial}
+                            </span>
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          {COUNTRY_CODES.map((c) => (
+                            <SelectItem key={c.iso} value={c.iso}>
+                              <span className="inline-flex items-center gap-2">
+                                <span className={`fi fi-${c.iso.toLowerCase()} rounded-[2px]`} />
+                                {c.name} ({c.dial})
+                              </span>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <Input
+                        id="phone"
+                        type="tel"
+                        className="flex-1"
+                        value={form.customerPhone}
+                        onChange={(e) => setForm({ ...form, customerPhone: e.target.value })}
+                        placeholder="(415) 555-0100"
+                      />
+                    </div>
                   </div>
                 </div>
                 <div>

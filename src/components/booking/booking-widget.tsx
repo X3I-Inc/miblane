@@ -95,12 +95,14 @@ function DateTimeField({
   value,
   onChange,
   type,
+  min,
 }: {
   label: string;
   icon: typeof CalendarDays;
   value: string;
   onChange: (v: string) => void;
   type: "date" | "time";
+  min?: string;
 }) {
   return (
     <label className="flex cursor-pointer items-center gap-2.5 rounded-xl bg-secondary/70 px-3.5 py-2.5">
@@ -112,6 +114,7 @@ function DateTimeField({
         <input
           type={type}
           value={value}
+          min={min}
           onChange={(e) => onChange(e.target.value)}
           className="w-full bg-transparent text-sm font-semibold outline-none"
         />
@@ -120,15 +123,23 @@ function DateTimeField({
   );
 }
 
+/** Local (not UTC) yyyy-mm-dd for a Date — matches what <input type="date"> expects. */
+function toDateInputValue(d: Date) {
+  const tz = d.getTimezoneOffset() * 60000;
+  return new Date(d.getTime() - tz).toISOString().slice(0, 10);
+}
+
 export function BookingWidget({
   controlledType,
   onTypeChange,
+  initialDraft,
 }: {
   controlledType?: BookingType;
   onTypeChange?: (t: BookingType) => void;
+  initialDraft?: BookingDraft;
 } = {}) {
   const router = useRouter();
-  const [draft, setDraft] = useState<BookingDraft>(emptyDraft());
+  const [draft, setDraft] = useState<BookingDraft>(initialDraft ?? emptyDraft());
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -172,12 +183,23 @@ export function BookingWidget({
     if (!isHourly && !draft.dropoffAddress.trim())
       return setError("Please enter a drop-off location.");
     if (!draft.pickupAt || !pickup.date) return setError("Please choose a pickup date and time.");
-    if (isRoundTrip && (!draft.returnAt || !ret.date))
-      return setError("Please choose a return date and time.");
+
+    const pickupMs = new Date(draft.pickupAt).getTime();
+    if (Number.isNaN(pickupMs)) return setError("Please choose a valid pickup date and time.");
+    if (pickupMs < Date.now()) return setError("Pickup date/time can't be in the past.");
+
+    if (isRoundTrip) {
+      if (!draft.returnAt || !ret.date) return setError("Please choose a return date and time.");
+      const returnMs = new Date(draft.returnAt).getTime();
+      if (Number.isNaN(returnMs)) return setError("Please choose a valid return date and time.");
+      if (returnMs <= pickupMs) return setError("Return date/time must be after pickup.");
+    }
 
     setLoading(true);
     router.push(`/book?${draftToParams(draft).toString()}`);
   };
+
+  const todayStr = toDateInputValue(new Date());
 
   return (
     <MapsProvider>
@@ -275,6 +297,7 @@ export function BookingWidget({
               icon={CalendarDays}
               type="date"
               value={pickup.date}
+              min={todayStr}
               onChange={(d) => set("pickupAt", joinDT(d, pickup.time))}
             />
             <DateTimeField
@@ -294,6 +317,7 @@ export function BookingWidget({
                 icon={CalendarDays}
                 type="date"
                 value={ret.date}
+                min={pickup.date || todayStr}
                 onChange={(d) => set("returnAt", joinDT(d, ret.time))}
               />
               <DateTimeField

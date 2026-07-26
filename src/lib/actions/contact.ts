@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { contactSchema } from "@/lib/validation";
 import { sendEmail } from "@/lib/email/send";
 import { rateLimit } from "@/lib/rate-limit";
+import { COUNTRY_CODES } from "@/lib/constants";
 
 export interface ContactState {
   ok?: boolean;
@@ -14,10 +15,15 @@ export async function submitContact(
   _prev: ContactState,
   formData: FormData,
 ): Promise<ContactState> {
+  const rawPhone = (formData.get("phone") as string | null)?.trim();
+  const phoneIso = (formData.get("phoneCountry") as string | null)?.trim();
+  const dialCode =
+    COUNTRY_CODES.find((c) => c.iso === phoneIso)?.dial ?? "+1";
+
   const parsed = contactSchema.safeParse({
     name: formData.get("name"),
     email: formData.get("email"),
-    phone: formData.get("phone") || undefined,
+    phone: rawPhone ? `${dialCode} ${rawPhone}` : undefined,
     company: formData.get("company") || undefined,
     subject: formData.get("subject") || undefined,
     message: formData.get("message"),

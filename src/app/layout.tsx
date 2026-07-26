@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Poppins, Cormorant_Garamond } from "next/font/google";
+import "flag-icons/css/flag-icons.min.css";
 import "./globals.css";
 import { env } from "@/lib/env";
 

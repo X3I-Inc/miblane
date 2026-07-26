@@ -34,6 +34,21 @@ export const quoteRequestSchema = z
     (d) =>
       d.bookingType === "HOURLY" ? !!d.hours : !!d.dropoff?.address,
     { message: "Drop-off is required for this booking type", path: ["dropoff"] },
+  )
+  .refine((d) => !Number.isNaN(new Date(d.pickupAt).getTime()), {
+    message: "Please choose a valid pickup date and time",
+    path: ["pickupAt"],
+  })
+  .refine((d) => new Date(d.pickupAt).getTime() >= Date.now(), {
+    message: "Pickup date/time can't be in the past",
+    path: ["pickupAt"],
+  })
+  .refine(
+    (d) =>
+      d.isRoundTrip && d.returnAt
+        ? new Date(d.returnAt).getTime() > new Date(d.pickupAt).getTime()
+        : true,
+    { message: "Return date/time must be after pickup", path: ["returnAt"] },
   );
 
 export type QuoteRequest = z.infer<typeof quoteRequestSchema>;
@@ -81,7 +96,22 @@ export const createBookingSchema = z
   .refine((d) => (d.isRoundTrip ? !!d.returnAt : true), {
     message: "Return date/time is required for round trips",
     path: ["returnAt"],
-  });
+  })
+  .refine((d) => !Number.isNaN(new Date(d.pickupAt).getTime()), {
+    message: "Please choose a valid pickup date and time",
+    path: ["pickupAt"],
+  })
+  .refine((d) => new Date(d.pickupAt).getTime() >= Date.now(), {
+    message: "Pickup date/time can't be in the past",
+    path: ["pickupAt"],
+  })
+  .refine(
+    (d) =>
+      d.isRoundTrip && d.returnAt
+        ? new Date(d.returnAt).getTime() > new Date(d.pickupAt).getTime()
+        : true,
+    { message: "Return date/time must be after pickup", path: ["returnAt"] },
+  );
 
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
 

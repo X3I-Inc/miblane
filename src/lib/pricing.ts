@@ -145,7 +145,7 @@ export function calculateQuote(
       key: "hourly",
       label: `Hourly service — ${vehicle.vehicleClass}`,
       amount,
-      meta: `${hours} hr × ${round2(rate)}/hr`,
+      meta: `${hours} hr × ${rate.toFixed(2)}/hr`,
     });
     subtotal += amount;
   } else {
@@ -164,7 +164,7 @@ export function calculateQuote(
         key: "distance",
         label: "Distance",
         amount: distanceCharge,
-        meta: `${distanceMiles} mi × ${round2(perMile * classMultiplier)}/mi`,
+        meta: `${distanceMiles.toFixed(2)} mi × ${(perMile * classMultiplier).toFixed(2)}/mi`,
       });
       subtotal += distanceCharge;
     }
@@ -178,7 +178,7 @@ export function calculateQuote(
         key: "time",
         label: "Estimated drive time",
         amount: timeCharge,
-        meta: `${durationMinutes} min × ${round2(perMinute * classMultiplier)}/min`,
+        meta: `${durationMinutes} min × ${(perMinute * classMultiplier).toFixed(2)}/min`,
       });
       subtotal += timeCharge;
     }

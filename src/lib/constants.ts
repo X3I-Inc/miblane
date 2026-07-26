@@ -3,6 +3,12 @@
  * Used for autocomplete biasing, validation, and marketing copy.
  */
 
+import {
+  getCountries,
+  getCountryCallingCode,
+  type CountryCode,
+} from "libphonenumber-js";
+
 export const SERVICE_AREA_BOUNDS = {
   // Loose bounding box covering the greater Bay Area
   north: 38.6, // Napa/Sonoma
@@ -92,6 +98,36 @@ export const AIRLINES = [
   "Qantas",
   "Other",
 ] as const;
+
+/** Dial codes for the phone country selector — every country/territory
+ * libphonenumber-js knows about, US/Canada pinned first (primary service
+ * area), the rest alphabetical by name. ISO codes match what the
+ * flag-icons package expects (lowercased). */
+export const COUNTRY_CODES: {
+  iso: string;
+  name: string;
+  dial: string;
+}[] = (() => {
+  const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+  const pinned: CountryCode[] = ["US", "CA"];
+  const all = getCountries()
+    .filter((iso) => !pinned.includes(iso))
+    .map((iso) => ({
+      iso,
+      name: regionNames.of(iso) ?? iso,
+      dial: `+${getCountryCallingCode(iso)}`,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  return [
+    ...pinned.map((iso) => ({
+      iso,
+      name: regionNames.of(iso) ?? iso,
+      dial: `+${getCountryCallingCode(iso)}`,
+    })),
+    ...all,
+  ];
+})();
 
 export const BOOKING_TYPE_LABELS: Record<string, string> = {
   ONE_WAY: "One Way",

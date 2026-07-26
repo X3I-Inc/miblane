@@ -29,7 +29,10 @@ export async function POST(req: Request) {
   const parsed = createBookingSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Please review your details.", issues: parsed.error.flatten() },
+      {
+        error: parsed.error.issues[0]?.message || "Please review your details.",
+        issues: parsed.error.flatten(),
+      },
       { status: 422 },
     );
   }

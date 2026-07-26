@@ -23,6 +23,14 @@ const schema = z
   .refine((d) => (d.bookingType === "HOURLY" ? !!d.hours : !!d.dropoff?.address), {
     message: "Drop-off required",
     path: ["dropoff"],
+  })
+  .refine((d) => !Number.isNaN(new Date(d.pickupAt).getTime()), {
+    message: "Please choose a valid pickup date and time",
+    path: ["pickupAt"],
+  })
+  .refine((d) => new Date(d.pickupAt).getTime() >= Date.now(), {
+    message: "Pickup date/time can't be in the past",
+    path: ["pickupAt"],
   });
 
 export async function POST(req: Request) {
@@ -45,7 +53,10 @@ export async function POST(req: Request) {
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Invalid input", issues: parsed.error.flatten() },
+      {
+        error: parsed.error.issues[0]?.message || "Invalid input",
+        issues: parsed.error.flatten(),
+      },
       { status: 422 },
     );
   }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import { Suspense } from "react";
 import {
   ArrowRight,
   Award,
@@ -60,7 +61,9 @@ export default async function HomePage() {
       {/* ── Hero ─────────────────────────────────────────── */}
       <section className="overflow-hidden pb-10 pt-5 sm:pt-7">
         <div className="container">
-          <HeroBooking />
+          <Suspense fallback={null}>
+            <HeroBooking />
+          </Suspense>
         </div>
       </section>
 

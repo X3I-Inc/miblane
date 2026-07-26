@@ -142,3 +142,58 @@
       0 12px 40px -12px rgba(16, 16, 16, 0.12);
   }
 }
+
+/* Google Places Autocomplete dropdown — soften the default browser-chrome
+   look to match the app's rounded, indigo-accented card style. Scoped
+   outside @layer so these !important-free overrides still win against
+   Google's injected inline styles. */
+.pac-container {
+  margin-top: 8px;
+  padding: 6px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 14px;
+  background-color: hsl(var(--popover));
+  box-shadow:
+    0 1px 2px rgba(16, 16, 16, 0.04),
+    0 16px 40px -12px rgba(16, 16, 16, 0.18);
+  font-family: inherit;
+}
+.pac-container:empty {
+  display: none;
+}
+.pac-item {
+  border-top: none;
+  padding: 10px 10px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: hsl(var(--foreground));
+  cursor: pointer;
+}
+.pac-item:hover,
+.pac-item-selected,
+.pac-item-selected:hover {
+  background-color: hsl(var(--lavender));
+}
+.pac-icon {
+  margin-top: 2px;
+  margin-right: 10px;
+  filter: opacity(0.55);
+  background-position: -1px -161px;
+}
+.pac-item-query {
+  font-size: 0.875rem;
+  color: hsl(var(--foreground));
+}
+.pac-matched {
+  font-weight: 600;
+  color: hsl(var(--gold));
+}
+.pac-item:not(:hover) .pac-item-query ~ span {
+  color: hsl(var(--muted-foreground));
+}
+.pac-logo:after {
+  margin: 6px 4px 2px;
+  opacity: 0.6;
+}
