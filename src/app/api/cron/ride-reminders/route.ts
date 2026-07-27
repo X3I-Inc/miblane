@@ -13,8 +13,11 @@ function authorized(req: Request): boolean {
 }
 
 /**
- * Send a reminder for confirmed rides happening in the next 24–25h window.
- * A `reminderSentAt` setting guard prevents duplicates within the hour.
+ * Send a reminder for confirmed rides happening roughly a day out.
+ * Window is a full 24h band (not a tight 2h slice) since this cron runs
+ * once daily on Vercel's Hobby plan — a narrow window would miss most
+ * bookings between runs. The `reminder:<id>` setting flag dedupes in
+ * case of overlapping windows or manual re-runs.
  */
 export async function GET(req: Request) {
   if (!authorized(req)) {
@@ -23,7 +26,7 @@ export async function GET(req: Request) {
 
   const now = new Date();
   const windowStart = new Date(now.getTime() + 23 * 60 * 60 * 1000);
-  const windowEnd = new Date(now.getTime() + 25 * 60 * 60 * 1000);
+  const windowEnd = new Date(now.getTime() + 47 * 60 * 60 * 1000);
 
   const bookings = await prisma.booking.findMany({
     where: {
