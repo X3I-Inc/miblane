@@ -38,6 +38,21 @@ export interface ServiceContent {
   heroImage?: string;
   /** Optional real photo for the overview section (public path). */
   overviewImage?: string;
+  /** Optional real photo for the standard hero's right-column frame (public path). */
+  heroSideImage?: string;
+  /** Optional full-width photo showcase band with an overlaid caption. */
+  showcase?: {
+    image: string;
+    alt: string;
+    eyebrow: string;
+    title: string;
+    text: string;
+  };
+  /** Optional photo gallery grid. */
+  gallery?: {
+    title: string;
+    images: { src: string; alt: string }[];
+  };
   /** Optional fixed-rate reference table. */
   rateTable?: RateTable;
 }
@@ -102,6 +117,22 @@ export const SERVICES: ServiceContent[] = [
     overviewImageAlt: "Black Cadillac Escalade parked beside a private jet on the tarmac",
     heroImage: "/airport-hero.jpg",
     overviewImage: "/airport-overview.jpg",
+    showcase: {
+      image: "/airport-tarmac.jpg",
+      alt: "Black Cadillac Escalade parked beside a private jet on an airport tarmac",
+      eyebrow: "Private aviation",
+      title: "Curbside to the tarmac, seamlessly",
+      text: "For private flights, we coordinate directly with your FBO and time every pickup to your tail number — so your car is waiting the moment you step off the aircraft.",
+    },
+    gallery: {
+      title: "The MiB Lane fleet, on the move",
+      images: [
+        { src: "/airport-gallery-1.jpg", alt: "Black Cadillac Escalade beside a Gulfstream private jet" },
+        { src: "/airport-gallery-3.jpg", alt: "Black Cadillac Escalade in front of the Golden Gate Bridge" },
+        { src: "/airport-gallery-4.jpg", alt: "Black Cadillac Escalade parked next to a private jet on the tarmac" },
+        { src: "/airport-gallery-2.jpg", alt: "Black Cadillac Escalade in the driveway of a luxury estate" },
+      ],
+    },
   },
   {
     slug: "corporate-travel",
@@ -143,8 +174,24 @@ export const SERVICES: ServiceContent[] = [
       { q: "Is billing itemized for expenses?", a: "Every invoice includes detailed trip information, making expense reporting simple." },
     ],
     cta: "Get a Quote",
-    heroImageAlt: "Executive entering a black Mercedes sedan outside a corporate office",
-    overviewImageAlt: "Business professional working inside a chauffeured luxury vehicle",
+    heroImageAlt: "Chauffeur beside luxury cars and a private jet inside an airport hangar",
+    overviewImageAlt: "Black executive vehicle detailed and ready in a private driveway",
+    heroImage: "/corporate-hero-bg.jpg",
+    overviewImage: "/corporate-overview.jpg",
+    showcase: {
+      image: "/corporate-showcase.jpg",
+      alt: "Black Cadillac Escalade waiting outside an illuminated corporate tower at night",
+      eyebrow: "After hours",
+      title: "On call, around the clock",
+      text: "Late board meetings, red-eye departures, client dinners that run long — your chauffeur is ready whenever business demands, day or night.",
+    },
+    gallery: {
+      title: "Travel in executive comfort",
+      images: [
+        { src: "/corporate-gallery-1.jpg", alt: "Spacious rear cabin of an executive SUV with dual entertainment screens and black leather seats" },
+        { src: "/corporate-gallery-2.jpg", alt: "Diamond-quilted rear seats of a Mercedes-Benz sedan with branded pillows" },
+      ],
+    },
   },
   {
     slug: "group-travel",
@@ -186,8 +233,17 @@ export const SERVICES: ServiceContent[] = [
       { q: "Can you handle late-night returns?", a: "Of course — we plan return transportation around your event's schedule." },
     ],
     cta: "Get a Quote",
-    heroImageAlt: "Group boarding a black luxury Sprinter van",
-    overviewImageAlt: "Interior of a luxury Sprinter van with premium seating",
+    heroImageAlt: "Executive reviewing documents in the back of a chauffeured vehicle beside a private jet",
+    overviewImageAlt: "Black Mercedes-Benz Sprinter van on a downtown city street",
+    heroImage: "/group-travel-hero-bg.jpg",
+    overviewImage: "/group-overview.jpg",
+    showcase: {
+      image: "/group-showcase.jpg",
+      alt: "Black Cadillac Escalade on a city street at dusk outside upscale storefronts",
+      eyebrow: "Made for the occasion",
+      title: "Arrive together, in style",
+      text: "Weddings, galas, a night out for the whole team — keep your group together and let every arrival make an impression, with chauffeurs who handle the timing so no one waits.",
+    },
   },
   {
     slug: "innercity-intercity",
@@ -229,8 +285,17 @@ export const SERVICES: ServiceContent[] = [
       { q: "How far will you travel?", a: "We serve the entire Bay Area and surrounding regions for intercity trips." },
     ],
     cta: "Book Now",
-    heroImageAlt: "Black luxury sedan driving through a Bay Area city street",
-    overviewImageAlt: "Passenger relaxing in the back seat of a chauffeured sedan",
+    heroImageAlt: "Black Mercedes sedan and Cadillac Escalade driving an open desert highway",
+    overviewImageAlt: "Black Mercedes sedan and Cadillac Escalade on an open highway at sunset",
+    heroImage: "/innercity-hero-bg.jpg",
+    overviewImage: "/innercity-overview.jpg",
+    showcase: {
+      image: "/innercity-showcase.jpg",
+      alt: "Black luxury sedan and SUV traveling a desert highway at dusk",
+      eyebrow: "Any distance",
+      title: "Across the Bay, or across the state",
+      text: "A quick hop downtown or a long haul to another city — settle into a chauffeured cabin with fixed, transparent pricing and let the miles take care of themselves.",
+    },
   },
   {
     slug: "special-tours",
@@ -272,8 +337,17 @@ export const SERVICES: ServiceContent[] = [
       { q: "Are tours full-day?", a: "Tours are flexible — a half day, full day, or a custom duration to suit your plans." },
     ],
     cta: "Get a Quote",
-    heroImageAlt: "Black luxury SUV at a Napa vineyard during golden hour",
-    overviewImageAlt: "Guests toasting wine with a luxury vehicle in the background",
+    heroImageAlt: "Black Cadillac Escalade parked at a Napa vineyard during golden hour",
+    heroImage: "/special-tours-hero-bg.jpg",
+    overviewImageAlt: "Sunlit interior of a luxury vehicle with quilted leather seats",
+    overviewImage: "/special-tours-overview.jpg",
+    showcase: {
+      image: "/special-tours-showcase.jpg",
+      alt: "Black Cadillac Escalade waiting outside a string-lit restaurant at night",
+      eyebrow: "Dining & nightlife",
+      title: "The evening is yours",
+      text: "Dinner reservations, a night at the theater, a progressive tasting across town — your chauffeur waits while you enjoy, then whisks you to the next stop with no parking and no waiting.",
+    },
   },
   {
     slug: "chauffeur-services",
@@ -315,8 +389,17 @@ export const SERVICES: ServiceContent[] = [
       { q: "Can I extend on the day?", a: "Often, yes — extensions are subject to availability, and your chauffeur will do their best to accommodate." },
     ],
     cta: "Book Now",
-    heroImageAlt: "Professional chauffeur opening the door of a black luxury car",
-    overviewImageAlt: "Chauffeur standing beside a luxury vehicle awaiting a client",
+    heroImageAlt: "Professional chauffeur opening the door of a black Cadillac Escalade on a lantern-lit night street",
+    overviewImageAlt: "Black Cadillac Escalade parked outside a modern glass office building at dusk",
+    heroImage: "/chauffeur-hero-bg.jpg",
+    overviewImage: "/chauffeur-overview.jpg",
+    showcase: {
+      image: "/chauffeur-showcase.jpg",
+      alt: "Chauffeur opening the rear door of a black Escalade outside a lit office tower at dusk",
+      eyebrow: "At your service",
+      title: "Door held, details handled",
+      text: "From the first pickup to the last drop-off, your chauffeur anticipates every stop — waiting on standby, handling the doors, and keeping your day moving exactly on your terms.",
+    },
   },
   {
     slug: "limo-services",

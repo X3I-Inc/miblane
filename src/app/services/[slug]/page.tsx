@@ -58,6 +58,7 @@ const HERO_DEFAULT_TYPE: Record<string, "ONE_WAY" | "AIRPORT_TRANSFER" | "HOURLY
   "group-travel": "HOURLY",
   "van-service": "HOURLY",
   "chauffeur-services": "HOURLY",
+  "special-tours": "HOURLY",
 };
 
 export function generateStaticParams() {
@@ -179,11 +180,19 @@ export default async function ServiceDetailPage({
                   </div>
                 </div>
 
-                <ImagePlaceholder
-                  alt={service.heroImageAlt}
-                  label={`${service.title} · hero image`}
-                  className="aspect-[5/4]"
-                />
+                {service.heroSideImage ? (
+                  <img
+                    src={service.heroSideImage}
+                    alt={service.heroImageAlt}
+                    className="aspect-[5/4] w-full rounded-2xl object-cover shadow-card"
+                  />
+                ) : (
+                  <ImagePlaceholder
+                    alt={service.heroImageAlt}
+                    label={`${service.title} · hero image`}
+                    className="aspect-[5/4]"
+                  />
+                )}
               </div>
             </div>
           </section>
@@ -247,6 +256,36 @@ export default async function ServiceDetailPage({
                     </p>
                   </div>
                 ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* ── Showcase band ────────────────────────────── */}
+        {service.showcase && (
+          <section className="border-t py-14 sm:py-20">
+            <div className="container">
+              <div
+                role="img"
+                aria-label={service.showcase.alt}
+                className="relative isolate flex min-h-[380px] items-end overflow-hidden rounded-3xl bg-obsidian bg-cover bg-center shadow-card sm:min-h-[460px]"
+                style={{ backgroundImage: `url(${service.showcase.image})` }}
+              >
+                <div
+                  className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/35 to-black/10"
+                  aria-hidden
+                />
+                <div className="max-w-xl p-7 sm:p-10">
+                  <p className="text-xs font-semibold uppercase tracking-luxe text-white/80">
+                    {service.showcase.eyebrow}
+                  </p>
+                  <h2 className="mt-3 font-display text-2xl font-extrabold tracking-tight text-white sm:text-4xl">
+                    {service.showcase.title}
+                  </h2>
+                  <p className="mt-4 text-base leading-relaxed text-white/80">
+                    {service.showcase.text}
+                  </p>
+                </div>
               </div>
             </div>
           </section>
@@ -403,6 +442,37 @@ export default async function ServiceDetailPage({
                   {service.rateTable.note}
                 </p>
               )}
+            </div>
+          </section>
+        )}
+
+        {/* ── Gallery ──────────────────────────────────── */}
+        {service.gallery && (
+          <section className="border-t py-14 sm:py-20">
+            <div className="container">
+              <div className="max-w-2xl">
+                <p className="text-xs font-semibold uppercase tracking-luxe text-gold">
+                  Gallery
+                </p>
+                <h2 className="mt-3 font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+                  {service.gallery.title}
+                </h2>
+              </div>
+              <div className="mt-10 grid gap-4 sm:grid-cols-2">
+                {service.gallery.images.map((img) => (
+                  <div
+                    key={img.src}
+                    className="group overflow-hidden rounded-2xl shadow-card"
+                  >
+                    <img
+                      src={img.src}
+                      alt={img.alt}
+                      loading="lazy"
+                      className="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
           </section>
         )}
