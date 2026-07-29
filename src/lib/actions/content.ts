@@ -24,7 +24,6 @@ export async function toggleVehicleActive(id: string, value: boolean) {
   await guard();
   await prisma.vehicle.update({ where: { id }, data: { isActive: value } });
   revalidatePath("/admin/fleet");
-  revalidatePath("/fleet");
 }
 
 export async function upsertVehicle(id: string | null, formData: FormData) {
@@ -58,7 +57,6 @@ export async function upsertVehicle(id: string | null, formData: FormData) {
     await prisma.vehicle.create({ data: { ...data, slug } });
   }
   revalidatePath("/admin/fleet");
-  revalidatePath("/fleet");
 }
 
 // ── Testimonials ───────────────────────────────────────────────

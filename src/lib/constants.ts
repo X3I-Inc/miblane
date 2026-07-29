@@ -151,7 +151,6 @@ export const BOOKING_STATUS_LABELS: Record<string, string> = {
 export const NAV_LINKS = [
   { label: "Home", href: "/" },
   { label: "Services", href: "/services" },
-  { label: "Fleet", href: "/fleet" },
   { label: "Events", href: "/events" },
   { label: "About", href: "/about" },
   { label: "Contact", href: "/contact" },

@@ -124,21 +124,6 @@ const SERVICES: Service[] = [
       "Professional chauffeur opening the rear door of a black luxury car",
   },
   {
-    slug: "limo-services",
-    title: "Limousine Services",
-    headline: "The signature arrival for any occasion.",
-    description:
-      "Make an entrance for weddings, galas, proms, and milestone celebrations. Our premium fleet and impeccably presented chauffeurs turn the journey itself into part of the event.",
-    benefits: [
-      "Weddings & special events",
-      "Red-carpet arrivals",
-      "Premium in-car amenities",
-      "Impeccably presented chauffeurs",
-    ],
-    cta: { label: "Get a Quote", href: "/#book" },
-    imageAlt: "Elegant guest arriving in a black luxury vehicle at an event",
-  },
-  {
     slug: "ski-transfers",
     title: "Ski Transfers",
     headline: "From the city to the slopes, effortlessly.",

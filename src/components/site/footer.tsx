@@ -42,7 +42,6 @@ export function Footer({
             <li><Link href="/services/events" className="hover:text-gold">Events Transportation</Link></li>
             <li><Link href="/services/wine-tours" className="hover:text-gold">Napa & Sonoma Wine Tours</Link></li>
             <li><Link href="/services/hourly" className="hover:text-gold">Hourly Chauffeur</Link></li>
-            <li><Link href="/fleet" className="hover:text-gold">Our Fleet</Link></li>
           </ul>
         </div>
 

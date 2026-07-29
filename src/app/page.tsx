@@ -83,7 +83,7 @@ export default async function HomePage() {
                 sedans, SUVs, vans, and coaches.
               </p>
               <Button asChild variant="gold" size="lg" className="mt-8 w-fit rounded-xl px-10">
-                <Link href="/fleet">Explore Fleet</Link>
+                <Link href="/#book">Book Now</Link>
               </Button>
             </div>
             <div className="relative min-h-[240px] w-full overflow-hidden rounded-2xl">
@@ -112,9 +112,6 @@ export default async function HomePage() {
                 title="A Fleet Worthy of the Occasion"
                 description="Meticulously maintained, late-model luxury vehicles for every group size and every arrival."
               />
-              <Button asChild variant="outline">
-                <Link href="/fleet">View Full Fleet</Link>
-              </Button>
             </div>
             <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {vehicles.slice(0, 6).map((v) => (

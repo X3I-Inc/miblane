@@ -402,49 +402,6 @@ export const SERVICES: ServiceContent[] = [
     },
   },
   {
-    slug: "limo-services",
-    title: "Limousine Services",
-    eyebrow: "Weddings & events",
-    metaTitle: "Limousine Services — Weddings & Special Events",
-    metaDescription:
-      "Premium limousine and luxury vehicle service for weddings, galas, proms, and celebrations across the Bay Area. A signature arrival, every time.",
-    heroHeadline: "The arrival that sets the tone.",
-    heroIntro:
-      "Premium limousine and luxury-vehicle service for weddings, galas, proms, and milestone celebrations — where the ride is part of the occasion.",
-    overview: [
-      "Some moments deserve an entrance. Our premium fleet and impeccably presented chauffeurs turn transportation into an experience, whether it is a wedding, a gala, or a night to remember.",
-      "From coordinated timing for the wedding party to red-carpet drop-offs at the venue, we manage every detail so you can be fully present for the celebration.",
-    ],
-    benefits: [
-      { icon: "gem", title: "Signature arrivals", desc: "Make an entrance with a premium vehicle and polished chauffeur." },
-      { icon: "calendar", title: "Event coordination", desc: "Timing and logistics handled around your celebration." },
-      { icon: "sparkles", title: "Premium amenities", desc: "Refined interiors and thoughtful touches for the occasion." },
-      { icon: "award", title: "Impeccable presentation", desc: "Uniformed, professional chauffeurs who elevate the moment." },
-    ],
-    features: [
-      "Weddings & receptions",
-      "Galas & formal events",
-      "Prom & milestone celebrations",
-      "Red-carpet arrivals",
-      "Coordinated party timing",
-      "Premium in-car amenities",
-    ],
-    steps: [
-      { title: "Share your event", desc: "Tell us the date, venues, and party size." },
-      { title: "We plan the timing", desc: "We coordinate pickups, staging, and drop-offs." },
-      { title: "Arrive in style", desc: "Step out at the venue to a flawless, memorable arrival." },
-    ],
-    idealFor: ["Weddings", "Galas & fundraisers", "Proms", "Anniversaries & birthdays"],
-    faqs: [
-      { q: "Do you coordinate wedding timing?", a: "Yes — we plan pickups, staging, and drop-offs around your ceremony and reception schedule." },
-      { q: "What vehicles are available?", a: "Choose from executive sedans, luxury SUVs, and Sprinters, styled and appointed for the occasion." },
-      { q: "Can you handle multiple pickups?", a: "Absolutely — we coordinate multiple pickups for the wedding party or guests." },
-    ],
-    cta: "Get a Quote",
-    heroImageAlt: "Elegant guest arriving at an event in a black luxury vehicle",
-    overviewImageAlt: "Wedding party stepping out of a luxury vehicle at a venue",
-  },
-  {
     slug: "ski-transfers",
     title: "Ski Transfers",
     eyebrow: "Tahoe & the mountains",
@@ -484,8 +441,17 @@ export const SERVICES: ServiceContent[] = [
       { q: "Do you offer round-trip service?", a: "Yes — we schedule both your outbound and return transfers around your trip." },
     ],
     cta: "Book Now",
-    heroImageAlt: "Black luxury SUV loaded with ski gear at a snowy mountain resort",
-    overviewImageAlt: "Luggage and ski equipment being loaded into a luxury SUV",
+    heroImageAlt: "Black Cadillac Escalade with ski racks passing a lit mountain lodge at dusk",
+    overviewImageAlt: "Cadillac Escalade with rear hatch open, loaded with skis and gear in the snow",
+    heroImage: "/ski-transfers-hero-bg.jpg",
+    overviewImage: "/ski-transfers-overview.jpg",
+    showcase: {
+      image: "/ski-transfers-showcase.jpg",
+      alt: "Black Cadillac Escalade with roof-mounted skis driving a snowy mountain forest road",
+      eyebrow: "Door to the slopes",
+      title: "Straight to the village",
+      text: "We drop you right at the base — skis on the roof, bags handled, cabin warm — so you step out steps from the lifts instead of hunting for parking after a long mountain drive.",
+    },
   },
   {
     slug: "van-service",
@@ -659,24 +625,6 @@ export const DEEP_DIVE: Record<string, DeepDive> = {
       {
         heading: "Discretion as standard",
         body: "Every chauffeur is background-checked, professionally trained, and briefed on your preferences. Expect privacy, punctuality, and the polished, understated service the most discerning clients rely on.",
-      },
-    ],
-  },
-  "limo-services": {
-    title: "Arrivals worth remembering",
-    lead: "For weddings, galas, and milestone moments, the ride becomes part of the occasion.",
-    blocks: [
-      {
-        heading: "An entrance worth remembering",
-        body: "The arrival sets the tone for the entire occasion. A premium vehicle and an impeccably presented chauffeur turn a simple ride into a moment — one your guests will notice and you'll remember.",
-      },
-      {
-        heading: "Weddings, coordinated to the minute",
-        body: "Wedding-day transportation is all about timing. We coordinate pickups for the couple and the party, plan staging at the venue, and manage every detail so the day runs beautifully from first look to last dance.",
-      },
-      {
-        heading: "For every celebration",
-        body: "Galas, proms, anniversaries, milestone birthdays — whenever the moment calls for something special, our fleet and chauffeurs deliver the comfort, style, and reliability the occasion deserves.",
       },
     ],
   },

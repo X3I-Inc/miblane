@@ -47,7 +47,7 @@ const SERVICES: ServiceItem[] = [
     title: "Group & Van Service",
     image: "/service-van.jpg",
     description: "Sprinters and vans for tours, teams, and airport runs.",
-    href: "/fleet",
+    href: "/services/van-service",
   },
   {
     title: "Ski Transfers",
