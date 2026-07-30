@@ -81,6 +81,7 @@ export default async function EventDetailPage({
       <main>
         {/* ── Hero (booking widget) ─────────────────────── */}
         <ServiceBookingHero
+          image={event.heroImage}
           imageAlt={`${event.name} chauffeured transportation`}
           eyebrow={`${event.category} · ${event.city}`}
           headline={event.name}
@@ -144,6 +145,29 @@ export default async function EventDetailPage({
           </div>
         </section>
 
+        {/* ── Gallery ───────────────────────────────────── */}
+        {event.gallery && (
+          <section className="border-t py-14 sm:py-20">
+            <div className="container">
+              <h2 className="font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+                {event.gallery.title}
+              </h2>
+              <div className="mt-8 grid gap-4 sm:grid-cols-2">
+                {event.gallery.images.map((img) => (
+                  <div key={img.src} className="group overflow-hidden rounded-2xl shadow-card">
+                    <img
+                      src={img.src}
+                      alt={img.alt}
+                      loading="lazy"
+                      className="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* ── Transportation options ────────────────────── */}
         <section className="border-t bg-secondary/30 py-14 sm:py-20">
           <div className="container">
@@ -174,6 +198,36 @@ export default async function EventDetailPage({
             </div>
           </div>
         </section>
+
+        {/* ── Showcase band ─────────────────────────────── */}
+        {event.showcase && (
+          <section className="border-t py-14 sm:py-20">
+            <div className="container">
+              <div
+                role="img"
+                aria-label={event.showcase.alt}
+                className="relative isolate flex min-h-[360px] items-end overflow-hidden rounded-3xl bg-obsidian bg-cover bg-center shadow-card sm:min-h-[440px]"
+                style={{ backgroundImage: `url(${event.showcase.image})` }}
+              >
+                <div
+                  className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/35 to-black/10"
+                  aria-hidden
+                />
+                <div className="max-w-xl p-7 sm:p-10">
+                  <p className="text-xs font-semibold uppercase tracking-luxe text-white/80">
+                    {event.showcase.eyebrow}
+                  </p>
+                  <h2 className="mt-3 font-display text-2xl font-extrabold tracking-tight text-white sm:text-4xl">
+                    {event.showcase.title}
+                  </h2>
+                  <p className="mt-4 text-base leading-relaxed text-white/80">
+                    {event.showcase.text}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* ── FAQ ───────────────────────────────────────── */}
         <section className="py-14 sm:py-20">

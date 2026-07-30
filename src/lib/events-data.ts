@@ -28,6 +28,21 @@ export interface SignatureEvent {
   highlightsLabel: string;
   highlights: string[];
   faqs: EventFaq[];
+  /** Optional full-bleed hero background image (public path). */
+  heroImage?: string;
+  /** Optional full-width showcase band with an overlaid caption. */
+  showcase?: {
+    image: string;
+    alt: string;
+    eyebrow: string;
+    title: string;
+    text: string;
+  };
+  /** Optional photo gallery grid. */
+  gallery?: {
+    title: string;
+    images: { src: string; alt: string }[];
+  };
 }
 
 export const SIGNATURE_EVENTS: SignatureEvent[] = [
@@ -67,6 +82,21 @@ export const SIGNATURE_EVENTS: SignatureEvent[] = [
         a: "Absolutely — we coordinate SFO, OAK, and SJC pickups timed to your flight, with optional meet-and-greet on arrival.",
       },
     ],
+    heroImage: "/event-dreamforce-hero.jpg",
+    showcase: {
+      image: "/event-dreamforce-showcase.jpg",
+      alt: "Executive arriving from a private jet to a waiting black car",
+      eyebrow: "Arrivals & airport transfers",
+      title: "From the tarmac to the keynote",
+      text: "Flying in for Dreamforce? We track your flight and have a chauffeur waiting at SFO, OAK, SJC, or the FBO — then straight to your hotel or the Moscone campus, on schedule.",
+    },
+    gallery: {
+      title: "Dreamforce, handled",
+      images: [
+        { src: "/event-dreamforce-gallery-1.jpg", alt: "Dreamforce attendees gathered beneath the Salesforce Tower at dusk" },
+        { src: "/event-dreamforce-gallery-2.jpg", alt: "Evening traffic streaking past the Golden Gate Bridge" },
+      ],
+    },
   },
   {
     slug: "nvidia-gtc",
