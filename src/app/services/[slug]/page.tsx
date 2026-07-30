@@ -125,9 +125,10 @@ export default async function ServiceDetailPage({
 
       <main>
         {/* ── Hero ─────────────────────────────────────── */}
-        {service.heroImage ? (
+        {service.heroImage || service.heroVideo ? (
           <ServiceBookingHero
             image={service.heroImage}
+            video={service.heroVideo}
             imageAlt={service.heroImageAlt}
             eyebrow={service.eyebrow}
             headline={service.heroHeadline}

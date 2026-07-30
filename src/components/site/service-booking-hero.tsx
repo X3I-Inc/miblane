@@ -29,18 +29,24 @@ function activePillFor(t: BookingType): BookingType {
 
 export function ServiceBookingHero({
   image,
+  video,
   imageAlt,
   eyebrow,
   headline,
   serviceTitle,
   defaultType = "ONE_WAY",
+  breadcrumbHref = "/services",
+  breadcrumbLabel = "Services",
 }: {
-  image: string;
+  image?: string;
+  video?: string;
   imageAlt: string;
   eyebrow: string;
   headline: string;
   serviceTitle: string;
   defaultType?: BookingType;
+  breadcrumbHref?: string;
+  breadcrumbLabel?: string;
 }) {
   const [type, setType] = useState<BookingType>(defaultType);
   const active = activePillFor(type);
@@ -50,8 +56,23 @@ export function ServiceBookingHero({
       role="img"
       aria-label={imageAlt}
       className="relative isolate overflow-hidden bg-obsidian bg-cover bg-center"
-      style={{ backgroundImage: `url(${image})` }}
+      style={image ? { backgroundImage: `url(${image})` } : undefined}
     >
+      {/* Background video (falls back to the bg image / obsidian while loading) */}
+      {video && (
+        <video
+          className="absolute inset-0 -z-10 h-full w-full object-cover"
+          autoPlay
+          loop
+          muted
+          playsInline
+          poster={image}
+          aria-hidden
+        >
+          <source src={video} type="video/mp4" />
+        </video>
+      )}
+
       {/* Legibility overlay — darker on the left where the content sits */}
       <div
         className="absolute inset-0 -z-10 bg-gradient-to-r from-black/85 via-black/70 to-black/30"
@@ -67,8 +88,8 @@ export function ServiceBookingHero({
         <nav aria-label="Breadcrumb" className="mb-8 text-sm text-white/60">
           <ol className="flex items-center gap-1.5">
             <li>
-              <Link href="/services" className="hover:text-white">
-                Services
+              <Link href={breadcrumbHref} className="hover:text-white">
+                {breadcrumbLabel}
               </Link>
             </li>
             <ChevronRight className="h-4 w-4" aria-hidden />

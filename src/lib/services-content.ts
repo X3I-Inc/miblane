@@ -36,6 +36,8 @@ export interface ServiceContent {
   overviewImageAlt: string;
   /** Optional full-bleed hero background image (public path). */
   heroImage?: string;
+  /** Optional full-bleed hero background video (public path, mp4). */
+  heroVideo?: string;
   /** Optional real photo for the overview section (public path). */
   overviewImage?: string;
   /** Optional real photo for the standard hero's right-column frame (public path). */
@@ -455,46 +457,62 @@ export const SERVICES: ServiceContent[] = [
   },
   {
     slug: "van-service",
-    title: "Van Service",
-    eyebrow: "Sprinters & vans",
-    metaTitle: "Van Service — Luxury Sprinter & Van Transportation",
+    title: "Bus Charter & Van Services",
+    eyebrow: "Charter buses & vans",
+    metaTitle: "Bus Charter & Van Services — Group Transportation",
     metaDescription:
-      "Executive Sprinter and luxury van service for groups, events, and airport runs across the Bay Area. Room for up to 14 guests in premium comfort.",
+      "Charter bus and executive van transportation for groups, events, conferences, and airport runs across the Bay Area — from executive Sprinters to full-size motor coaches.",
     heroHeadline: "Room for everyone — and everything.",
     heroIntro:
-      "Luxury Sprinter and van transportation for larger parties, group airport runs, and events — one seamless, elevated ride for the whole group.",
+      "From executive Sprinter vans to full-size charter buses, we move groups of every size in one seamless, elevated ride — for events, conferences, tours, and group airport runs.",
     overview: [
-      "When the group is big and the standards are high, our luxury vans keep everyone together in comfort. Spacious seating, generous luggage room, and premium interiors make even long rides feel effortless.",
-      "From executive Sprinters set up as mobile boardrooms to spacious vans for teams and tours, we match the vehicle to your occasion — and handle the logistics from first pickup to last.",
+      "When the group is big and the standards are high, our vans and charter buses keep everyone together in comfort. Spacious seating, generous luggage room, and premium interiors make even long rides feel effortless.",
+      "From executive Sprinters set up as mobile boardrooms to full-size coaches for large parties, we match the vehicle to your headcount and occasion — and handle the logistics from first pickup to last.",
     ],
     benefits: [
-      { icon: "users", title: "Up to 14 guests", desc: "Seat the whole group comfortably in one vehicle." },
+      { icon: "users", title: "Groups of any size", desc: "From executive vans to full-size charter buses — sized to your party." },
       { icon: "luggage", title: "Ample luggage room", desc: "Plenty of space for bags, gear, and equipment." },
       { icon: "briefcase", title: "Executive Sprinters", desc: "Mobile-boardroom setups for productive travel." },
       { icon: "sparkles", title: "Premium comfort", desc: "Refined interiors, climate control, and thoughtful touches." },
     ],
     features: [
-      "11–14 passenger vans",
-      "Executive Sprinter options",
+      "Executive Sprinter vans",
+      "Minibuses & motor coaches",
       "Group airport transfers",
-      "Corporate shuttles",
+      "Corporate & conference shuttles",
       "Events & tours",
       "Ample luggage capacity",
     ],
     steps: [
       { title: "Tell us your group", desc: "Share your headcount, stops, and timing." },
-      { title: "We match the van", desc: "We assign the right Sprinter or van for your trip." },
+      { title: "We match the vehicle", desc: "We assign the right van or charter bus for your trip." },
       { title: "Travel together", desc: "Everyone rides in comfort, on one schedule." },
     ],
-    idealFor: ["Group airport runs", "Corporate shuttles", "Wine & sightseeing tours", "Team travel"],
+    idealFor: ["Large group charters", "Corporate & conference shuttles", "Wine & sightseeing tours", "Group airport runs"],
     faqs: [
-      { q: "How many people fit in a van?", a: "Our luxury Sprinters and vans seat up to 14 guests comfortably, with room for luggage." },
+      { q: "How many people can you carry?", a: "From executive vans seating up to 14 to full-size charter buses for 50-plus guests, we scale the vehicle to your group." },
       { q: "Do you offer executive Sprinters?", a: "Yes — executive Sprinters feature conference-style seating, power, and premium amenities." },
-      { q: "Are vans good for airport runs?", a: "Absolutely — vans are ideal for group airport transfers with luggage for everyone." },
+      { q: "Can you handle multi-day events?", a: "Absolutely — we coordinate shuttles and charters across multi-day conferences, events, and tours." },
     ],
     cta: "Get a Quote",
     heroImageAlt: "Black luxury Mercedes Sprinter van on a downtown street",
-    overviewImageAlt: "Interior of an executive Sprinter van with conference seating",
+    overviewImageAlt: "Black Mercedes-Benz Sprinter van on a downtown San Francisco street at dusk",
+    heroVideo: "/bus-hero.mp4",
+    overviewImage: "/van-overview.jpg",
+    showcase: {
+      image: "/van-showcase.jpg",
+      alt: "Charter bus crossing toward the Golden Gate Bridge at sunrise",
+      eyebrow: "Any route, any hour",
+      title: "The Bay Area, together",
+      text: "From an early crossing over the Golden Gate to a late run back downtown, we keep your whole group moving as one — comfortable, on schedule, and in a vehicle sized exactly to the party.",
+    },
+    gallery: {
+      title: "On the road with MiB Lane",
+      images: [
+        { src: "/van-gallery-1.jpg", alt: "Black Mercedes-Benz Sprinter van moving through downtown San Francisco traffic" },
+        { src: "/van-gallery-2.jpg", alt: "Charter bus and traffic near the Golden Gate Bridge at dusk" },
+      ],
+    },
   },
 ];
 
@@ -647,20 +665,20 @@ export const DEEP_DIVE: Record<string, DeepDive> = {
     ],
   },
   "van-service": {
-    title: "Luxury travel for the whole group",
-    lead: "Executive Sprinters and spacious vans that keep everyone — and everything — together in comfort.",
+    title: "Charter buses and vans for the whole group",
+    lead: "From executive Sprinters to full-size motor coaches — keeping everyone, and everything, together in comfort.",
     blocks: [
       {
         heading: "The group, together",
-        body: "Splitting a group across several cars is a hassle no one enjoys. Our luxury vans keep everyone in one vehicle, arriving together, on the same schedule, in the same premium comfort.",
+        body: "Splitting a group across several cars is a hassle no one enjoys. Our vans and charter buses keep everyone in one vehicle, arriving together, on the same schedule, in the same premium comfort.",
       },
       {
         heading: "A mobile boardroom",
         body: "Executive Sprinters are configured for productivity, with conference-style seating, power, and premium amenities. Turn transit time into working time on the way to your next meeting or event.",
       },
       {
-        heading: "Space for people and things",
-        body: "With seating for up to 14 and generous luggage capacity, our vans are ideal for group airport runs, corporate shuttles, tours, and events — anywhere the whole party and its bags need to travel in style.",
+        heading: "Sized to any headcount",
+        body: "From executive vans for a small team to full-size motor coaches for fifty-plus, we right-size the vehicle to your group — ideal for conference shuttles, group airport runs, tours, and large events, bags and all.",
       },
     ],
   },

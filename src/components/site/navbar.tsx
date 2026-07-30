@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronDown, Menu, Phone, X } from "lucide-react";
 import { Logo } from "./logo";
 import { Button } from "@/components/ui/button";
+import { SIGNATURE_EVENTS } from "@/lib/events-data";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -25,10 +26,17 @@ const NAV: NavItem[] = [
       { label: "Special Tours", href: "/services/special-tours" },
       { label: "Chauffeur Services", href: "/services/chauffeur-services" },
       { label: "Ski Transfers", href: "/services/ski-transfers" },
-      { label: "Van Service", href: "/services/van-service" },
+      { label: "Bus Charter & Van Services", href: "/services/van-service" },
     ],
   },
-  { label: "Events", href: "/events" },
+  {
+    label: "Events",
+    href: "/events",
+    children: SIGNATURE_EVENTS.map((e) => ({
+      label: e.name,
+      href: `/events/${e.slug}`,
+    })),
+  },
   { label: "About", href: "/about" },
   { label: "Support", href: "/contact" },
 ];
@@ -52,7 +60,7 @@ export function Navbar({ phone }: { phone: string }) {
                   {item.label}
                   <ChevronDown className="h-4 w-4 transition-transform group-hover:rotate-180" />
                 </Link>
-                <div className="invisible absolute left-0 top-full w-56 translate-y-1 pt-3 opacity-0 transition-all group-hover:visible group-hover:translate-y-0 group-hover:opacity-100">
+                <div className="invisible absolute left-0 top-full w-72 translate-y-1 pt-3 opacity-0 transition-all group-hover:visible group-hover:translate-y-0 group-hover:opacity-100">
                   <div className="overflow-hidden rounded-xl border bg-card p-1.5 shadow-card">
                     {item.children.map((c) => (
                       <Link

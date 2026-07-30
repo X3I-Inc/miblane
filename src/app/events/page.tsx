@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
 import { formatDate, toNumber } from "@/lib/utils";
+import { SIGNATURE_EVENTS } from "@/lib/events-data";
 
 export const revalidate = 300;
 export const metadata = {
@@ -35,8 +36,8 @@ export default async function EventsPage() {
       />
       <main className="py-16">
         <div className="container">
-          {events.length > 0 ? (
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {events.length > 0 && (
+            <div className="mb-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {events.map((e) => (
                 <div key={e.id} className="flex flex-col overflow-hidden rounded-xl border bg-card">
                   <div className="relative aspect-[16/10] bg-secondary">
@@ -67,11 +68,53 @@ export default async function EventsPage() {
                 </div>
               ))}
             </div>
-          ) : (
-            <p className="text-center text-muted-foreground">
-              No upcoming events listed right now. Contact us to arrange transportation for any occasion.
-            </p>
           )}
+
+          {/* Curated signature events */}
+          <div className="max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-luxe text-gold">
+              Signature events
+            </p>
+            <h2 className="mt-3 font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+              Bay Area events we know inside out
+            </h2>
+            <p className="mt-4 text-muted-foreground">
+              From marquee tech conferences to wine-country festivals, we plan the
+              routes, timing, and staging so your group arrives together and on time.
+            </p>
+          </div>
+
+          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {SIGNATURE_EVENTS.map((ev) => (
+              <div
+                key={ev.slug}
+                id={ev.slug}
+                className="flex scroll-mt-28 flex-col rounded-xl border bg-card p-6 transition-all hover:-translate-y-1 hover:shadow-lg"
+              >
+                <div className="flex items-center gap-2">
+                  <Badge variant="gold">{ev.category}</Badge>
+                  <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    {ev.timeframe}
+                  </span>
+                </div>
+                <h3 className="mt-4 font-serif text-xl font-semibold text-foreground">
+                  {ev.name}
+                </h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {ev.dates}
+                </p>
+                <p className="mt-0.5 text-sm text-muted-foreground">
+                  {ev.venue} · {ev.city}
+                </p>
+                <p className="mt-3 flex-1 text-sm leading-relaxed text-muted-foreground">
+                  {ev.blurb}
+                </p>
+                <Button asChild variant="outline" className="mt-5 rounded-xl">
+                  <Link href={`/events/${ev.slug}`}>View Details &amp; Reserve</Link>
+                </Button>
+              </div>
+            ))}
+          </div>
         </div>
       </main>
       <Footer phone={env.companyPhone} email={env.companyEmail} />

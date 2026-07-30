@@ -140,14 +140,14 @@ const SERVICES: Service[] = [
   },
   {
     slug: "van-service",
-    title: "Van Service",
+    title: "Bus Charter & Van Services",
     headline: "Room for everyone — and everything.",
     description:
-      "Luxury Sprinter and van transportation for larger parties, group airport runs, and events. Generous space and premium comfort keep the whole group together in one seamless, elevated ride.",
+      "Charter bus and executive van transportation for larger parties, group airport runs, and events. From Sprinters to full-size motor coaches, we keep the whole group together in one seamless, elevated ride.",
     benefits: [
-      "Seats up to 14 guests",
+      "Groups of any size",
       "Ample luggage capacity",
-      "Executive Sprinter options",
+      "Executive Sprinters & coaches",
       "Perfect for teams & tours",
     ],
     cta: { label: "Get a Quote", href: "/#book" },
