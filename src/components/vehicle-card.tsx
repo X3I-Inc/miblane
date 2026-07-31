@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Briefcase, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatCurrency } from "@/lib/utils";
+import { CHAUFFEUR_CLASS_LABELS } from "@/lib/constants";
 
 export interface VehicleCardData {
   id: string;
@@ -19,14 +19,6 @@ export interface VehicleCardData {
   minHours: number;
 }
 
-const CLASS_LABEL: Record<string, string> = {
-  SEDAN: "Executive Sedan",
-  SUV: "Luxury SUV",
-  VAN: "Premium Van",
-  SPRINTER: "Sprinter",
-  EXECUTIVE_SPRINTER: "Executive Sprinter",
-};
-
 export function VehicleCard({ vehicle }: { vehicle: VehicleCardData }) {
   return (
     <div className="group overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-xl">
@@ -39,7 +31,7 @@ export function VehicleCard({ vehicle }: { vehicle: VehicleCardData }) {
           className="object-cover transition-transform duration-700 group-hover:scale-105"
         />
         <Badge variant="gold" className="absolute left-4 top-4">
-          {CLASS_LABEL[vehicle.vehicleClass] ?? vehicle.vehicleClass}
+          {CHAUFFEUR_CLASS_LABELS[vehicle.vehicleClass] ?? vehicle.vehicleClass}
         </Badge>
       </div>
       <div className="space-y-4 p-6">
@@ -72,17 +64,10 @@ export function VehicleCard({ vehicle }: { vehicle: VehicleCardData }) {
           </div>
         )}
 
-        <div className="flex items-end justify-between border-t pt-4">
-          <div>
-            <div className="text-xs text-muted-foreground">From</div>
-            <div className="font-serif text-lg font-semibold">
-              {formatCurrency(vehicle.hourlyRate)}
-              <span className="text-sm font-normal text-muted-foreground">/hr</span>
-            </div>
-            <div className="text-[11px] text-muted-foreground">
-              {vehicle.minHours} hr minimum
-            </div>
-          </div>
+        <div className="flex items-center justify-between border-t pt-4">
+          <span className="text-xs text-muted-foreground">
+            Instant fixed quote at booking
+          </span>
           <Button asChild variant="outline" size="sm">
             <Link href="/#book">Reserve</Link>
           </Button>

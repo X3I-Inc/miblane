@@ -36,6 +36,16 @@ import {
 
 export const revalidate = 300;
 
+/** One representative vehicle per standard class (buses excluded), same
+ * 4-class grouping used on /book and the fleet carousel: Sedan, SUV,
+ * Sprinter, First Class. */
+const FEATURED_FLEET_SLUGS = [
+  "mercedes-s-class",
+  "cadillac-escalade",
+  "mercedes-sprinter",
+  "executive-sprinter",
+];
+
 const WHY = [
   { icon: ShieldCheck, title: "Licensed & Insured", desc: "Fully TCP-licensed, commercially insured, and background-checked chauffeurs." },
   { icon: Wallet, title: "Fixed, Transparent Pricing", desc: "Your quote is your price. No surge, no surprises — ever." },
@@ -113,10 +123,12 @@ export default async function HomePage() {
                 description="Meticulously maintained, late-model luxury vehicles for every group size and every arrival."
               />
             </div>
-            <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {vehicles.slice(0, 6).map((v) => (
-                <VehicleCard key={v.id} vehicle={v} />
-              ))}
+            <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              {FEATURED_FLEET_SLUGS.map((slug) => vehicles.find((v) => v.slug === slug))
+                .filter((v): v is (typeof vehicles)[number] => !!v)
+                .map((v) => (
+                  <VehicleCard key={v.id} vehicle={v} />
+                ))}
             </div>
           </div>
         </section>
