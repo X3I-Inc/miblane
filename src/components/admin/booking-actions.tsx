@@ -5,12 +5,10 @@ import { Loader2 } from "lucide-react";
 import {
   assignDriver,
   cancelBooking,
-  refundBooking,
   updateBookingNotes,
   updateBookingStatus,
 } from "@/lib/actions/bookings";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { BOOKING_STATUS_LABELS } from "@/lib/constants";
@@ -20,7 +18,6 @@ interface Props {
   status: string;
   driverId: string | null;
   adminNotes: string;
-  total: number;
   amountPaid: number;
   drivers: { id: string; name: string }[];
 }
@@ -30,14 +27,12 @@ export function BookingActions({
   status,
   driverId,
   adminNotes,
-  total,
   amountPaid,
   drivers,
 }: Props) {
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
   const [notes, setNotes] = useState(adminNotes);
-  const [refundAmt, setRefundAmt] = useState(String(amountPaid.toFixed(2)));
 
   const run = (fn: () => Promise<unknown>, ok: string) => {
     setMsg(null);
@@ -124,49 +119,33 @@ export function BookingActions({
       <div className="space-y-4 rounded-lg border border-destructive/30 bg-destructive/5 p-4">
         <div className="text-sm font-medium text-destructive">Danger Zone</div>
 
-        {amountPaid > 0 && status !== "REFUNDED" && (
-          <div>
-            <Label className="mb-1.5 block">Refund amount (USD)</Label>
-            <div className="flex gap-2">
-              <Input
-                type="number"
-                step="0.01"
-                max={amountPaid}
-                value={refundAmt}
-                onChange={(e) => setRefundAmt(e.target.value)}
-              />
-              <Button
-                variant="destructive"
-                disabled={pending}
-                onClick={() => {
-                  const amt = parseFloat(refundAmt);
-                  run(
-                    () => refundBooking(bookingId, amt >= amountPaid ? undefined : amt),
-                    "Refund issued.",
-                  );
-                }}
-              >
-                Refund
-              </Button>
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Max {total.toFixed(2)} · Paid {amountPaid.toFixed(2)}
-            </p>
-          </div>
-        )}
-
         {status !== "CANCELLED" && status !== "REFUNDED" && (
-          <Button
-            variant="outline"
-            className="w-full border-destructive/40 text-destructive hover:bg-destructive/10"
-            disabled={pending}
-            onClick={() => {
-              const reason = window.prompt("Cancellation reason?") ?? "Cancelled by admin";
-              run(() => cancelBooking(bookingId, reason), "Booking cancelled.");
-            }}
-          >
-            Cancel Booking
-          </Button>
+          <div>
+            <Button
+              variant="outline"
+              className="w-full border-destructive/40 text-destructive hover:bg-destructive/10"
+              disabled={pending}
+              onClick={() => {
+                const confirmMsg =
+                  amountPaid > 0
+                    ? `Cancel this booking and refund the full $${amountPaid.toFixed(2)} paid?`
+                    : "Cancel this booking?";
+                if (!window.confirm(confirmMsg)) return;
+                const reason = window.prompt("Cancellation reason?") ?? "Cancelled by admin";
+                run(
+                  () => cancelBooking(bookingId, reason),
+                  amountPaid > 0 ? "Booking cancelled and refunded." : "Booking cancelled.",
+                );
+              }}
+            >
+              Cancel Booking
+            </Button>
+            {amountPaid > 0 && (
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                Automatically refunds the ${amountPaid.toFixed(2)} paid.
+              </p>
+            )}
+          </div>
         )}
       </div>
 

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { getStripe, DOLLARS_TO_CENTS } from "@/lib/stripe";
+import { getStripe } from "@/lib/stripe";
 import { sendEmail } from "@/lib/email/send";
 import { toEmailBooking } from "@/lib/booking-service";
 import { toNumber } from "@/lib/utils";
@@ -83,26 +83,14 @@ export async function updateBookingNotes(id: string, adminNotes: string) {
   return { ok: true };
 }
 
-export async function cancelBooking(id: string, reason: string) {
-  const session = await guard();
-  const booking = await prisma.booking.update({
-    where: { id },
-    data: { status: "CANCELLED", cancelledAt: new Date(), cancelReason: reason },
-    include: { vehicle: true },
-  });
-  await audit(session.sub, "booking.cancel", id, { reason });
-  sendEmail.cancellation(toEmailBooking(booking));
-  revalidatePath(`/admin/bookings/${id}`);
-  revalidatePath("/admin/bookings");
-  return { ok: true };
-}
-
 /**
- * Issue a Stripe refund. `amount` in dollars; omit for full refund of the
- * captured amount. Updates DB immediately (works even without webhooks) and
- * emails the customer.
+ * Cancel a booking. If a captured payment exists, automatically refunds it
+ * in full as part of the same action — cancelling is the only control an
+ * admin needs; there's no separate refund step to remember. Updates DB
+ * immediately (works even without webhooks) and emails the customer once,
+ * with cancellation + refund details together.
  */
-export async function refundBooking(id: string, amount?: number) {
+export async function cancelBooking(id: string, reason: string) {
   const session = await guard();
   const booking = await prisma.booking.findUnique({
     where: { id },
@@ -113,44 +101,55 @@ export async function refundBooking(id: string, amount?: number) {
   const payment = booking.payments.find(
     (p) => p.status === "SUCCEEDED" || p.status === "PARTIALLY_REFUNDED",
   );
-  if (!payment?.stripePaymentIntentId && !payment?.stripeChargeId) {
-    throw new Error("No captured payment to refund.");
+  const canRefund =
+    payment && (payment.stripePaymentIntentId || payment.stripeChargeId);
+
+  let refundedDollars = 0;
+  let refundId: string | undefined;
+
+  if (canRefund && payment) {
+    const remaining = toNumber(payment.amount) - toNumber(payment.amountRefunded);
+    if (remaining > 0.01) {
+      const stripe = getStripe();
+      const refund = await stripe.refunds.create({
+        ...(payment.stripePaymentIntentId
+          ? { payment_intent: payment.stripePaymentIntentId }
+          : { charge: payment.stripeChargeId! }),
+        reason: "requested_by_customer",
+      });
+      refundId = refund.id;
+      refundedDollars = remaining;
+
+      await prisma.payment.update({
+        where: { id: payment.id },
+        data: {
+          amountRefunded: toNumber(payment.amountRefunded) + remaining,
+          status: "REFUNDED",
+        },
+      });
+    }
   }
 
-  const stripe = getStripe();
-  const refund = await stripe.refunds.create({
-    ...(payment.stripePaymentIntentId
-      ? { payment_intent: payment.stripePaymentIntentId }
-      : { charge: payment.stripeChargeId! }),
-    ...(amount ? { amount: DOLLARS_TO_CENTS(amount) } : {}),
-    reason: "requested_by_customer",
+  const updated = await prisma.booking.update({
+    where: { id },
+    data: {
+      status: refundId ? "REFUNDED" : "CANCELLED",
+      cancelledAt: new Date(),
+      cancelReason: reason,
+    },
+    include: { vehicle: true },
   });
 
-  const refundedDollars = amount ?? toNumber(payment.amount);
-  const totalRefunded = toNumber(payment.amountRefunded) + refundedDollars;
-  const fully = totalRefunded >= toNumber(payment.amount) - 0.01;
-
-  await prisma.$transaction([
-    prisma.payment.update({
-      where: { id: payment.id },
-      data: {
-        amountRefunded: totalRefunded,
-        status: fully ? "REFUNDED" : "PARTIALLY_REFUNDED",
-      },
-    }),
-    prisma.booking.update({
-      where: { id },
-      data: fully ? { status: "REFUNDED" } : {},
-    }),
-  ]);
-
-  await audit(session.sub, "booking.refund", id, {
-    amount: refundedDollars,
-    refundId: refund.id,
+  await audit(session.sub, "booking.cancel", id, {
+    reason,
+    refundId,
+    refundedAmount: refundedDollars || undefined,
   });
-  sendEmail.refund(toEmailBooking(booking), refundedDollars);
+
+  sendEmail.cancellation(toEmailBooking(updated));
+  if (refundId) sendEmail.refund(toEmailBooking(updated), refundedDollars);
 
   revalidatePath(`/admin/bookings/${id}`);
   revalidatePath("/admin/bookings");
-  return { ok: true, refundId: refund.id };
+  return { ok: true, refundId };
 }

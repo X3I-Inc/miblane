@@ -134,7 +134,6 @@ export default async function BookingDetailPage({
               status={booking.status}
               driverId={booking.driverId}
               adminNotes={booking.adminNotes ?? ""}
-              total={toNumber(booking.total)}
               amountPaid={toNumber(booking.amountPaid)}
               drivers={drivers.map((d) => ({ id: d.id, name: d.name }))}
             />
