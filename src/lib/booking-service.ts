@@ -11,6 +11,7 @@ export function toEmailBooking(
   b: Booking & { vehicle?: Vehicle | null },
 ): EmailBooking {
   return {
+    id: b.id,
     reference: b.reference,
     type: b.type,
     customerName: b.customerName,

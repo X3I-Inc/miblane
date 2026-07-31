@@ -11,6 +11,7 @@ interface Money {
 }
 
 export interface EmailBooking {
+  id: string;
   reference: string;
   type: string;
   customerName: string;
@@ -167,6 +168,8 @@ export function adminNotificationEmail(b: EmailBooking) {
     <p style="color:#555;line-height:1.6;">A new reservation has been paid and confirmed.</p>
     ${rideDetails(b)}
     <p style="font-size:14px;">Customer: <strong>${b.customerName}</strong> · ${b.customerEmail}${b.customerPhone ? ` · ${b.customerPhone}` : ""}</p>
+    <a href="${env.appUrl}/admin/bookings/${b.id}" style="display:inline-block;background:#b91c1c;color:#fff;text-decoration:none;padding:12px 24px;border-radius:6px;font-size:14px;margin-top:8px;">CANCEL &amp; REFUND</a>
+    <p style="color:#999;font-size:12px;margin-top:8px;">Opens this booking in the admin dashboard, where you can cancel and issue a refund (login required).</p>
   `;
   return { subject: `🔔 New booking ${b.reference} — ${formatCurrency(Number(b.total))}`, html: shell("New Booking", body) };
 }
