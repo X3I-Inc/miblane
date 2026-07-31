@@ -32,7 +32,7 @@ export const CHAUFFEUR_CLASS_LABELS: Record<string, string> = {
   SEDAN: "Premium Sedan",
   SUV: "Premium SUV",
   SPRINTER: "Sprinter Van",
-  EXECUTIVE_SPRINTER: "Executive Sprinter",
+  EXECUTIVE_SPRINTER: "First Class",
 };
 
 export const SERVICE_AREA_BOUNDS = {
