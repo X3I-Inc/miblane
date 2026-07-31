@@ -171,6 +171,75 @@ export function adminNotificationEmail(b: EmailBooking) {
   return { subject: `🔔 New booking ${b.reference} — ${formatCurrency(Number(b.total))}`, html: shell("New Booking", body) };
 }
 
+export interface BusQuoteEmailData {
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  vehicleName: string;
+  bookingType: string;
+  pickupAddress: string;
+  dropoffAddress?: string | null;
+  pickupAt: Date;
+  hours?: number | null;
+  isRoundTrip?: boolean;
+  returnAt?: Date | null;
+  passengers: number;
+  luggage: number;
+  specialRequests?: string | null;
+  estimatedTotal?: number | null;
+}
+
+function busQuoteDetails(q: BusQuoteEmailData): string {
+  const rows: [string, string][] = [
+    ["Bus", q.vehicleName],
+    ["Service", q.bookingType.replace(/_/g, " ")],
+    ["Pickup", q.pickupAddress],
+  ];
+  if (q.dropoffAddress) rows.push(["Drop-off", q.dropoffAddress]);
+  rows.push(["Date & time", formatDateTime(q.pickupAt)]);
+  if (q.hours) rows.push(["Duration", `${q.hours} hours`]);
+  if (q.isRoundTrip && q.returnAt) rows.push(["Return", formatDateTime(q.returnAt)]);
+  rows.push(["Passengers", String(q.passengers)]);
+  rows.push(["Luggage", String(q.luggage)]);
+  if (q.estimatedTotal != null) rows.push(["Estimated fare", formatCurrency(q.estimatedTotal)]);
+
+  return `<table style="width:100%;border-collapse:collapse;margin:20px 0;">
+    ${rows
+      .map(
+        ([k, v]) =>
+          `<tr><td style="padding:10px 0;border-bottom:1px solid #eee;color:#888;font-size:13px;width:38%;">${k}</td>
+           <td style="padding:10px 0;border-bottom:1px solid #eee;font-size:14px;font-weight:600;">${v}</td></tr>`,
+      )
+      .join("")}
+  </table>`;
+}
+
+export function busQuoteAdminEmail(q: BusQuoteEmailData) {
+  const body = `
+    ${heading("New charter bus quote request")}
+    ${busQuoteDetails(q)}
+    <p style="font-size:14px;">Customer: <strong>${q.customerName}</strong> · ${q.customerEmail} · ${q.customerPhone}</p>
+    ${q.specialRequests ? `<div style="background:#faf8f3;border:1px solid #eee;border-radius:8px;padding:16px;color:#333;line-height:1.6;margin-top:12px;">${q.specialRequests}</div>` : ""}
+  `;
+  return {
+    subject: `🚌 New charter bus quote — ${q.vehicleName} — ${q.customerName}`,
+    html: shell("Charter Bus Quote Request", body),
+  };
+}
+
+export function busQuoteCustomerEmail(q: BusQuoteEmailData) {
+  const body = `
+    ${heading("We've got your request")}
+    <p style="color:#555;line-height:1.6;">Dear ${q.customerName}, thank you for requesting a charter bus quote from MiB Lane. A member of our team will confirm final pricing and availability and follow up within a few hours.</p>
+    ${busQuoteDetails(q)}
+    <p style="color:#888;font-size:13px;">The fare above is an estimate — your confirmed quote may reflect route, timing, or fleet availability adjustments.</p>
+  `;
+  return {
+    subject: `Charter bus quote request received · MiB Lane`,
+    html: shell("Quote Request Received", body),
+  };
+}
+
 export function contactLeadEmail(lead: {
   name: string;
   email: string;

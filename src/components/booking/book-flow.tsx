@@ -8,10 +8,12 @@ import {
   ArrowLeft,
   Briefcase,
   Check,
+  CheckCircle2,
   Loader2,
   Lock,
   MapPin,
   Plane,
+  Send,
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -280,6 +282,60 @@ export function BookFlow() {
       setSubmitting(false);
     }
   };
+
+  const [quoteSubmitted, setQuoteSubmitted] = useState(false);
+
+  const submitBusQuote = async () => {
+    if (!selected) return;
+    setError(null);
+    if (!form.customerName.trim() || !form.customerEmail.trim() || !fullPhone) {
+      setError("Please complete your name, email, and phone.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/bus-quote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bookingType: draft.type,
+          vehicleId: selected.vehicle.id,
+          pickup: {
+            address: draft.pickupAddress,
+            lat: draft.pickupLat,
+            lng: draft.pickupLng,
+          },
+          dropoff: draft.dropoffAddress
+            ? {
+                address: draft.dropoffAddress,
+                lat: draft.dropoffLat,
+                lng: draft.dropoffLng,
+              }
+            : undefined,
+          pickupAt: draft.pickupAt,
+          hours: draft.type === "HOURLY" ? draft.hours : undefined,
+          isRoundTrip: draft.type === "ROUND_TRIP",
+          returnAt: draft.returnAt || undefined,
+          passengers: draft.passengers,
+          luggage: draft.luggage,
+          specialRequests: form.specialRequests || undefined,
+          estimatedTotal: selected.breakdown.total,
+          customerName: form.customerName,
+          customerEmail: form.customerEmail,
+          customerPhone: fullPhone,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Unable to submit quote request");
+      setQuoteSubmitted(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Quote request failed");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const isBusQuote = draft.vehicleGroup === "BUS";
 
   const chargeNow =
     selected &&
@@ -568,104 +624,133 @@ export function BookFlow() {
       {/* ── Right: fare + checkout ── */}
       <div className="lg:sticky lg:top-28 lg:self-start">
         <div className="rounded-xl border bg-card p-6 shadow-sm">
-          <h3 className="font-serif text-xl font-semibold">Your Reservation</h3>
-
-          {selected ? (
+          {isBusQuote && quoteSubmitted ? (
+            <div className="py-6 text-center">
+              <CheckCircle2 className="mx-auto mb-4 h-12 w-12 text-emerald-600" />
+              <h3 className="font-serif text-xl font-semibold">
+                Quote request sent
+              </h3>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Thanks, {form.customerName.split(" ")[0] || "there"} — our team
+                will confirm final pricing and availability and follow up at{" "}
+                <strong>{form.customerEmail}</strong> within a few hours.
+              </p>
+            </div>
+          ) : (
             <>
-              <div className="mt-4 space-y-1.5 text-sm">
-                {selected.breakdown.lineItems.map((li) => (
-                  <div key={li.key} className="flex justify-between">
-                    <span className="text-muted-foreground">
-                      {li.label}
-                      {li.meta && (
-                        <span className="ml-1 text-xs opacity-70">({li.meta})</span>
-                      )}
-                    </span>
-                    <span>{formatCurrency(li.amount)}</span>
-                  </div>
-                ))}
-                <div className="flex justify-between border-t pt-2">
-                  <span className="text-muted-foreground">Subtotal</span>
-                  <span>{formatCurrency(selected.breakdown.subtotal)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">
-                    Gratuity ({Math.round(gratuityPct * 100)}%)
-                  </span>
-                  <span>{formatCurrency(selected.breakdown.gratuity)}</span>
-                </div>
-                {selected.breakdown.taxes > 0 && (
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Taxes & fees</span>
-                    <span>{formatCurrency(selected.breakdown.taxes)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between border-t pt-2 text-base font-semibold">
-                  <span>Total</span>
-                  <span>{formatCurrency(selected.breakdown.total)}</span>
-                </div>
-              </div>
+              <h3 className="font-serif text-xl font-semibold">
+                {isBusQuote ? "Get a Quote" : "Your Reservation"}
+              </h3>
 
-              {/* Gratuity selector */}
-              <div className="mt-5">
-                <Label className="mb-2 block">Gratuity</Label>
-                <div className="grid grid-cols-4 gap-2">
-                  {GRATUITY_OPTIONS.map((g) => (
-                    <button
-                      key={g}
-                      type="button"
-                      onClick={() => setGratuityPct(g)}
-                      className={cn(
-                        "rounded-md border py-2 text-sm transition-colors",
-                        gratuityPct === g
-                          ? "border-gold bg-gold/10 font-semibold text-gold"
-                          : "hover:bg-accent",
-                      )}
-                    >
-                      {Math.round(g * 100)}%
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Payment type */}
-              <div className="mt-5">
-                <Label className="mb-2 block">Payment</Label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setPaymentType("FULL")}
-                    className={cn(
-                      "rounded-md border p-3 text-left text-sm transition-colors",
-                      paymentType === "FULL"
-                        ? "border-gold bg-gold/10"
-                        : "hover:bg-accent",
-                    )}
-                  >
-                    <div className="font-medium">Pay in full</div>
-                    <div className="text-xs text-muted-foreground">
-                      {formatCurrency(selected.breakdown.total)}
+              {selected ? (
+                <>
+                  <div className="mt-4 space-y-1.5 text-sm">
+                    {selected.breakdown.lineItems.map((li) => (
+                      <div key={li.key} className="flex justify-between">
+                        <span className="text-muted-foreground">
+                          {li.label}
+                          {li.meta && (
+                            <span className="ml-1 text-xs opacity-70">({li.meta})</span>
+                          )}
+                        </span>
+                        <span>{formatCurrency(li.amount)}</span>
+                      </div>
+                    ))}
+                    <div className="flex justify-between border-t pt-2">
+                      <span className="text-muted-foreground">Subtotal</span>
+                      <span>{formatCurrency(selected.breakdown.subtotal)}</span>
                     </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPaymentType("DEPOSIT")}
-                    className={cn(
-                      "rounded-md border p-3 text-left text-sm transition-colors",
-                      paymentType === "DEPOSIT"
-                        ? "border-gold bg-gold/10"
-                        : "hover:bg-accent",
+                    {!isBusQuote && (
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">
+                          Gratuity ({Math.round(gratuityPct * 100)}%)
+                        </span>
+                        <span>{formatCurrency(selected.breakdown.gratuity)}</span>
+                      </div>
                     )}
-                  >
-                    <div className="font-medium">25% deposit</div>
-                    <div className="text-xs text-muted-foreground">
-                      {formatCurrency(selected.breakdown.depositAmount)} now
+                    {selected.breakdown.taxes > 0 && (
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Taxes & fees</span>
+                        <span>{formatCurrency(selected.breakdown.taxes)}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between border-t pt-2 text-base font-semibold">
+                      <span>{isBusQuote ? "Estimated Total" : "Total"}</span>
+                      <span>{formatCurrency(selected.breakdown.total)}</span>
                     </div>
-                  </button>
-                </div>
-              </div>
+                  </div>
 
-              {/* Contact form */}
+                  {isBusQuote && (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      This is an estimate. Your confirmed quote may adjust for
+                      route, timing, or availability.
+                    </p>
+                  )}
+
+                  {!isBusQuote && (
+                    <>
+                      {/* Gratuity selector */}
+                      <div className="mt-5">
+                        <Label className="mb-2 block">Gratuity</Label>
+                        <div className="grid grid-cols-4 gap-2">
+                          {GRATUITY_OPTIONS.map((g) => (
+                            <button
+                              key={g}
+                              type="button"
+                              onClick={() => setGratuityPct(g)}
+                              className={cn(
+                                "rounded-md border py-2 text-sm transition-colors",
+                                gratuityPct === g
+                                  ? "border-gold bg-gold/10 font-semibold text-gold"
+                                  : "hover:bg-accent",
+                              )}
+                            >
+                              {Math.round(g * 100)}%
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Payment type */}
+                      <div className="mt-5">
+                        <Label className="mb-2 block">Payment</Label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setPaymentType("FULL")}
+                            className={cn(
+                              "rounded-md border p-3 text-left text-sm transition-colors",
+                              paymentType === "FULL"
+                                ? "border-gold bg-gold/10"
+                                : "hover:bg-accent",
+                            )}
+                          >
+                            <div className="font-medium">Pay in full</div>
+                            <div className="text-xs text-muted-foreground">
+                              {formatCurrency(selected.breakdown.total)}
+                            </div>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPaymentType("DEPOSIT")}
+                            className={cn(
+                              "rounded-md border p-3 text-left text-sm transition-colors",
+                              paymentType === "DEPOSIT"
+                                ? "border-gold bg-gold/10"
+                                : "hover:bg-accent",
+                            )}
+                          >
+                            <div className="font-medium">25% deposit</div>
+                            <div className="text-xs text-muted-foreground">
+                              {formatCurrency(selected.breakdown.depositAmount)} now
+                            </div>
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  )}
+
+                  {/* Contact form */}
               <div className="mt-6 space-y-3">
                 <div>
                   <Label htmlFor="name" className="mb-1 block">Full name</Label>
@@ -756,12 +841,18 @@ export function BookFlow() {
                 variant="gold"
                 size="lg"
                 className="mt-5 w-full"
-                onClick={submit}
+                onClick={isBusQuote ? submitBusQuote : submit}
                 disabled={submitting || loading}
               >
                 {submitting ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" /> Redirecting…
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    {isBusQuote ? "Sending request…" : "Redirecting…"}
+                  </>
+                ) : isBusQuote ? (
+                  <>
+                    <Send className="h-4 w-4" />
+                    Request a Quote
                   </>
                 ) : (
                   <>
@@ -771,14 +862,17 @@ export function BookFlow() {
                 )}
               </Button>
               <p className="mt-3 text-center text-xs text-muted-foreground">
-                Secured by Stripe · Your booking is confirmed once payment
-                succeeds.
+                {isBusQuote
+                  ? "No payment required now — we'll follow up with final pricing and availability."
+                  : "Secured by Stripe · Your booking is confirmed once payment succeeds."}
               </p>
+                </>
+              ) : (
+                <p className="mt-4 text-sm text-muted-foreground">
+                  Select a vehicle to see your fare.
+                </p>
+              )}
             </>
-          ) : (
-            <p className="mt-4 text-sm text-muted-foreground">
-              Select a vehicle to see your fare.
-            </p>
           )}
         </div>
       </div>

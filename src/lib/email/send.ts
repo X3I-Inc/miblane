@@ -78,4 +78,12 @@ export const sendEmail = {
     const { subject, html } = T.contactLeadEmail(lead);
     safe(deliver(env.emailAdmin, subject, html));
   },
+  busQuoteAdmin(q: T.BusQuoteEmailData) {
+    const { subject, html } = T.busQuoteAdminEmail(q);
+    safe(deliver(env.emailAdmin, subject, html));
+  },
+  busQuoteCustomer(q: T.BusQuoteEmailData) {
+    const { subject, html } = T.busQuoteCustomerEmail(q);
+    safe(deliver(q.customerEmail, subject, html));
+  },
 };

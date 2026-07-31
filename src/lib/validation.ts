@@ -115,6 +115,51 @@ export const createBookingSchema = z
 
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
 
+/** Charter bus is a lead, not an instant checkout — final pricing and
+ * availability get confirmed by a human before any payment happens. */
+export const busQuoteRequestSchema = z
+  .object({
+    bookingType: bookingTypeSchema,
+    vehicleId: z.string().min(1, "Please select a bus"),
+
+    pickup: placeSchema,
+    dropoff: placeSchema.optional(),
+
+    pickupAt: z.string().min(1, "Pickup date/time is required"),
+    hours: z.number().int().min(1).max(24).optional(),
+
+    isRoundTrip: z.boolean().default(false),
+    returnAt: z.string().optional(),
+
+    passengers: z.number().int().min(1).max(60),
+    luggage: z.number().int().min(0).max(60),
+    specialRequests: z.string().max(1000).optional(),
+
+    estimatedTotal: z.number().min(0).optional(),
+
+    customerName: z.string().min(2, "Name is required").max(120),
+    customerEmail: z.string().email("Valid email required"),
+    customerPhone: z.string().min(7, "Valid phone required").max(30),
+  })
+  .refine(
+    (d) => (d.bookingType === "HOURLY" ? !!d.hours : !!d.dropoff?.address),
+    { message: "Drop-off is required", path: ["dropoff"] },
+  )
+  .refine((d) => (d.isRoundTrip ? !!d.returnAt : true), {
+    message: "Return date/time is required for round trips",
+    path: ["returnAt"],
+  })
+  .refine((d) => !Number.isNaN(new Date(d.pickupAt).getTime()), {
+    message: "Please choose a valid pickup date and time",
+    path: ["pickupAt"],
+  })
+  .refine((d) => new Date(d.pickupAt).getTime() >= Date.now(), {
+    message: "Pickup date/time can't be in the past",
+    path: ["pickupAt"],
+  });
+
+export type BusQuoteRequestInput = z.infer<typeof busQuoteRequestSchema>;
+
 export const contactSchema = z.object({
   name: z.string().min(2, "Name is required").max(120),
   email: z.string().email("Valid email required"),
