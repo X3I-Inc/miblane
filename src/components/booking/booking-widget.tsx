@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
@@ -104,6 +104,19 @@ function DateTimeField({
   type: "date" | "time";
   min?: string;
 }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Native date/time inputs only open their picker when you click the
+  // small browser-drawn icon, not the rest of the field. showPicker()
+  // makes the whole tappable area open it, which matters most on touch.
+  const openPicker = () => {
+    try {
+      inputRef.current?.showPicker?.();
+    } catch {
+      inputRef.current?.focus();
+    }
+  };
+
   return (
     <label className="flex cursor-pointer items-center gap-2.5 rounded-xl bg-secondary/70 px-3.5 py-2.5">
       <Icon className="h-4 w-4 shrink-0 text-gold" />
@@ -112,10 +125,12 @@ function DateTimeField({
           {label}
         </span>
         <input
+          ref={inputRef}
           type={type}
           value={value}
           min={min}
           onChange={(e) => onChange(e.target.value)}
+          onClick={openPicker}
           className="w-full bg-transparent text-sm font-semibold outline-none"
         />
       </span>

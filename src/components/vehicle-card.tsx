@@ -1,8 +1,6 @@
 import Image from "next/image";
-import Link from "next/link";
 import { Briefcase, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { CHAUFFEUR_CLASS_LABELS } from "@/lib/constants";
 
 export interface VehicleCardData {
@@ -64,13 +62,10 @@ export function VehicleCard({ vehicle }: { vehicle: VehicleCardData }) {
           </div>
         )}
 
-        <div className="flex items-center justify-between border-t pt-4">
+        <div className="border-t pt-4">
           <span className="text-xs text-muted-foreground">
             Instant fixed quote at booking
           </span>
-          <Button asChild variant="outline" size="sm">
-            <Link href="/#book">Reserve</Link>
-          </Button>
         </div>
       </div>
     </div>
