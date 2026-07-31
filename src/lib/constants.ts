@@ -25,6 +25,16 @@ export const BUS_CLASS_LABELS: Record<(typeof BUS_VEHICLE_CLASSES)[number], stri
   FULL_SIZE_BUS: "Full-Size Bus",
 };
 
+/** Display label for each standard (non-bus) vehicle class, used to group
+ * the /book vehicle picker into one card per class instead of one per
+ * individual vehicle. */
+export const CHAUFFEUR_CLASS_LABELS: Record<string, string> = {
+  SEDAN: "Premium Sedan",
+  SUV: "Premium SUV",
+  SPRINTER: "Sprinter Van",
+  EXECUTIVE_SPRINTER: "Executive Sprinter",
+};
+
 export const SERVICE_AREA_BOUNDS = {
   // Loose bounding box covering the greater Bay Area
   north: 38.6, // Napa/Sonoma

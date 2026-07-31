@@ -29,7 +29,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { paramsToDraft } from "@/lib/booking-draft";
-import { BOOKING_TYPE_LABELS, COUNTRY_CODES } from "@/lib/constants";
+import {
+  BOOKING_TYPE_LABELS,
+  CHAUFFEUR_CLASS_LABELS,
+  COUNTRY_CODES,
+} from "@/lib/constants";
 import { formatCurrency, formatDateTime, cn } from "@/lib/utils";
 
 interface LineItem {
@@ -221,6 +225,47 @@ export function BookFlow() {
   }, [missingTrip]);
 
   const selected = data?.quotes.find((q) => q.vehicle.id === selectedId) ?? null;
+
+  /** Standard (non-bus) vehicles grouped one card per vehicleClass instead
+   * of one per individual vehicle — same idea as the bus grid, applied to
+   * the regular fleet. Each card picks the cheapest fitting vehicle in its
+   * class as the "representative" that actually gets booked. */
+  const groupedStandard = useMemo(() => {
+    if (!data) return [];
+    const byClass = new Map<string, VehicleQuote[]>();
+    for (const q of data.quotes) {
+      const arr = byClass.get(q.vehicle.vehicleClass) ?? [];
+      arr.push(q);
+      byClass.set(q.vehicle.vehicleClass, arr);
+    }
+    return [...byClass.entries()]
+      .map(([vehicleClass, members]) => {
+        const fitting = members.filter((m) => m.vehicle.fitsRequest);
+        const pool = fitting.length ? fitting : members;
+        const rep = pool.reduce((a, b) =>
+          a.breakdown.total <= b.breakdown.total ? a : b,
+        );
+        const passengers = members.map((m) => m.vehicle.passengers);
+        const luggage = members.map((m) => m.vehicle.luggage);
+        const prices = members.map((m) => m.breakdown.total);
+        return {
+          vehicleClass,
+          label: CHAUFFEUR_CLASS_LABELS[vehicleClass] ?? vehicleClass,
+          description: members.map((m) => m.vehicle.name).join(", "),
+          imageUrl: rep.vehicle.imageUrl,
+          passengersMin: Math.min(...passengers),
+          passengersMax: Math.max(...passengers),
+          luggageMin: Math.min(...luggage),
+          luggageMax: Math.max(...luggage),
+          fits: fitting.length > 0,
+          price: rep.breakdown.total,
+          priceVaries: Math.min(...prices) !== Math.max(...prices),
+          representativeId: rep.vehicle.id,
+          memberIds: members.map((m) => m.vehicle.id),
+        };
+      })
+      .sort((a, b) => a.price - b.price);
+  }, [data]);
 
   const selectedCountry =
     COUNTRY_CODES.find((c) => c.iso === form.phoneCountry) ?? COUNTRY_CODES[0];
@@ -551,19 +596,26 @@ export function BookFlow() {
           </>
         ) : (
           <div className="space-y-4">
-            {data?.quotes.map((q) => {
-              const isSel = q.vehicle.id === selectedId;
-              const fits = q.vehicle.fitsRequest;
+            {groupedStandard.map((g) => {
+              const isSel = g.memberIds.includes(selectedId ?? "");
+              const passengerRange =
+                g.passengersMin === g.passengersMax
+                  ? `${g.passengersMin}`
+                  : `${g.passengersMin}-${g.passengersMax}`;
+              const luggageRange =
+                g.luggageMin === g.luggageMax
+                  ? `${g.luggageMin}`
+                  : `${g.luggageMin}-${g.luggageMax}`;
               return (
                 <button
-                  key={q.vehicle.id}
+                  key={g.vehicleClass}
                   type="button"
-                  disabled={!fits}
-                  aria-disabled={!fits}
-                  onClick={() => fits && setSelectedId(q.vehicle.id)}
+                  disabled={!g.fits}
+                  aria-disabled={!g.fits}
+                  onClick={() => g.fits && setSelectedId(g.representativeId)}
                   className={cn(
                     "flex w-full gap-4 rounded-xl border bg-card p-4 text-left transition-all",
-                    fits
+                    g.fits
                       ? isSel
                         ? "border-gold ring-2 ring-gold/30"
                         : "hover:border-foreground/30"
@@ -572,8 +624,8 @@ export function BookFlow() {
                 >
                   <div className="relative h-24 w-36 shrink-0 overflow-hidden rounded-lg bg-secondary">
                     <Image
-                      src={q.vehicle.imageUrl}
-                      alt={q.vehicle.name}
+                      src={g.imageUrl}
+                      alt={g.label}
                       fill
                       sizes="150px"
                       className="object-cover"
@@ -583,27 +635,31 @@ export function BookFlow() {
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <div className="font-serif text-lg font-semibold">
-                          {q.vehicle.name}
+                          {g.label}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {g.description}
                         </div>
                         <div className="mt-0.5 flex items-center gap-3 text-xs text-muted-foreground">
                           <span className="flex items-center gap-1">
-                            <Users className="h-3 w-3" /> {q.vehicle.passengers}
+                            <Users className="h-3 w-3" /> {passengerRange}
                           </span>
                           <span className="flex items-center gap-1">
-                            <Briefcase className="h-3 w-3" /> {q.vehicle.luggage}
+                            <Briefcase className="h-3 w-3" /> {luggageRange}
                           </span>
                         </div>
                       </div>
                       <div className="text-right">
                         <div className="font-serif text-xl font-semibold">
-                          {formatCurrency(q.breakdown.total)}
+                          {g.priceVaries && "from "}
+                          {formatCurrency(g.price)}
                         </div>
                         <div className="text-[11px] text-muted-foreground">
                           all-inclusive
                         </div>
                       </div>
                     </div>
-                    {!fits && (
+                    {!g.fits && (
                       <span className="mt-1 text-[11px] font-medium text-amber-600">
                         Below requested capacity
                       </span>
