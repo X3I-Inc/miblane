@@ -77,6 +77,16 @@ const GRATUITY_OPTIONS = [0.15, 0.18, 0.2, 0.25];
  * quirks, etc). The URL stays the source of truth whenever it's present. */
 const DRAFT_STORAGE_KEY = "miblane:lastBookingParams";
 
+/** Quick group-size shortcuts for the charter bus grid — mirrors the four
+ * bus tiers (Mini/Mid/Large/Full-Size), lets a rider jump straight to
+ * "I have ~20 people" instead of tapping the passenger counter 20 times. */
+const GROUP_SIZE_TIERS = [
+  { label: "1 - 12", min: 1, max: 12 },
+  { label: "13 - 28", min: 13, max: 28 },
+  { label: "29 - 35", min: 29, max: 35 },
+  { label: "36 - 56", min: 36, max: 56 },
+] as const;
+
 export function BookFlow() {
   const router = useRouter();
   const sp = useSearchParams();
@@ -86,6 +96,15 @@ export function BookFlow() {
     !draft.pickupAt ||
     Number.isNaN(new Date(draft.pickupAt).getTime());
   const [recovering, setRecovering] = useState(missingTrip);
+
+  const setPassengers = useCallback(
+    (n: number) => {
+      const params = new URLSearchParams(sp.toString());
+      params.set("pax", String(n));
+      router.replace(`/book?${params.toString()}`);
+    },
+    [sp, router],
+  );
 
   const [data, setData] = useState<QuoteResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -373,74 +392,177 @@ export function BookFlow() {
           </div>
         )}
 
-        <div className="space-y-4">
-          {data?.quotes.map((q) => {
-            const isSel = q.vehicle.id === selectedId;
-            const fits = q.vehicle.fitsRequest;
-            return (
-              <button
-                key={q.vehicle.id}
-                type="button"
-                disabled={!fits}
-                aria-disabled={!fits}
-                onClick={() => fits && setSelectedId(q.vehicle.id)}
-                className={cn(
-                  "flex w-full gap-4 rounded-xl border bg-card p-4 text-left transition-all",
-                  fits
-                    ? isSel
-                      ? "border-gold ring-2 ring-gold/30"
-                      : "hover:border-foreground/30"
-                    : "cursor-not-allowed opacity-50",
-                )}
-              >
-                <div className="relative h-24 w-36 shrink-0 overflow-hidden rounded-lg bg-secondary">
-                  <Image
-                    src={q.vehicle.imageUrl}
-                    alt={q.vehicle.name}
-                    fill
-                    sizes="150px"
-                    className="object-cover"
-                  />
+        {draft.vehicleGroup === "BUS" ? (
+          <>
+            {/* Quick group-size shortcut */}
+            <div className="mb-4 flex flex-wrap gap-2">
+              {GROUP_SIZE_TIERS.map((tier) => {
+                const active =
+                  draft.passengers >= tier.min && draft.passengers <= tier.max;
+                return (
+                  <button
+                    key={tier.label}
+                    type="button"
+                    onClick={() => setPassengers(tier.max)}
+                    className={cn(
+                      "rounded-full border px-4 py-1.5 text-sm font-medium transition-colors",
+                      active
+                        ? "border-gold bg-gold text-gold-foreground"
+                        : "hover:border-foreground/30",
+                    )}
+                  >
+                    {tier.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {!loading &&
+              data &&
+              !data.quotes.some((q) => q.vehicle.fitsRequest) && (
+                <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800">
+                  {draft.passengers} passengers exceeds our largest bus
+                  (Full-Size, up to 56). For larger groups,{" "}
+                  <Link href="/contact" className="font-semibold underline">
+                    contact us
+                  </Link>{" "}
+                  to coordinate multiple vehicles.
                 </div>
-                <div className="flex flex-1 flex-col">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="font-serif text-lg font-semibold">
-                        {q.vehicle.name}
-                      </div>
-                      <div className="mt-0.5 flex items-center gap-3 text-xs text-muted-foreground">
-                        <span className="flex items-center gap-1">
-                          <Users className="h-3 w-3" /> {q.vehicle.passengers}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Briefcase className="h-3 w-3" /> {q.vehicle.luggage}
-                        </span>
+              )}
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              {data?.quotes.map((q) => {
+                const isSel = q.vehicle.id === selectedId;
+                const fits = q.vehicle.fitsRequest;
+                return (
+                  <button
+                    key={q.vehicle.id}
+                    type="button"
+                    disabled={!fits}
+                    aria-disabled={!fits}
+                    onClick={() => fits && setSelectedId(q.vehicle.id)}
+                    className={cn(
+                      "relative flex flex-col rounded-xl border bg-card p-5 text-left transition-all",
+                      fits
+                        ? isSel
+                          ? "border-gold ring-2 ring-gold/30"
+                          : "hover:border-foreground/30"
+                        : "cursor-not-allowed opacity-60",
+                    )}
+                  >
+                    {isSel && (
+                      <span className="absolute right-3 top-3 flex h-6 w-6 items-center justify-center rounded-full bg-gold text-gold-foreground">
+                        <Check className="h-3.5 w-3.5" />
+                      </span>
+                    )}
+                    <div className="font-serif text-lg font-semibold">
+                      {q.vehicle.name}
+                    </div>
+                    <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                      {q.vehicle.description}
+                    </p>
+                    <div className="relative mt-3 h-32 w-full overflow-hidden rounded-lg bg-secondary">
+                      <Image
+                        src={q.vehicle.imageUrl}
+                        alt={q.vehicle.name}
+                        fill
+                        sizes="(max-width: 640px) 100vw, 320px"
+                        className="object-cover"
+                      />
+                      {!fits && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-background/80 px-3 text-center text-xs font-medium text-amber-700">
+                          Below requested capacity
+                        </div>
+                      )}
+                    </div>
+                    <div className="mt-3 flex items-end justify-between">
+                      <span className="flex items-center gap-1 text-sm text-muted-foreground">
+                        <Users className="h-4 w-4" /> {q.vehicle.passengers}
+                      </span>
+                      <div className="text-right">
+                        <div className="font-serif text-xl font-semibold">
+                          {formatCurrency(q.breakdown.total)}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          all-inclusive
+                        </div>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <div className="font-serif text-xl font-semibold">
-                        {formatCurrency(q.breakdown.total)}
-                      </div>
-                      <div className="text-[11px] text-muted-foreground">
-                        all-inclusive
-                      </div>
-                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <div className="space-y-4">
+            {data?.quotes.map((q) => {
+              const isSel = q.vehicle.id === selectedId;
+              const fits = q.vehicle.fitsRequest;
+              return (
+                <button
+                  key={q.vehicle.id}
+                  type="button"
+                  disabled={!fits}
+                  aria-disabled={!fits}
+                  onClick={() => fits && setSelectedId(q.vehicle.id)}
+                  className={cn(
+                    "flex w-full gap-4 rounded-xl border bg-card p-4 text-left transition-all",
+                    fits
+                      ? isSel
+                        ? "border-gold ring-2 ring-gold/30"
+                        : "hover:border-foreground/30"
+                      : "cursor-not-allowed opacity-50",
+                  )}
+                >
+                  <div className="relative h-24 w-36 shrink-0 overflow-hidden rounded-lg bg-secondary">
+                    <Image
+                      src={q.vehicle.imageUrl}
+                      alt={q.vehicle.name}
+                      fill
+                      sizes="150px"
+                      className="object-cover"
+                    />
                   </div>
-                  {!fits && (
-                    <span className="mt-1 text-[11px] font-medium text-amber-600">
-                      Below requested capacity
-                    </span>
-                  )}
-                  {isSel && (
-                    <span className="mt-auto inline-flex items-center gap-1 text-xs font-medium text-gold">
-                      <Check className="h-3.5 w-3.5" /> Selected
-                    </span>
-                  )}
-                </div>
-              </button>
-            );
-          })}
-        </div>
+                  <div className="flex flex-1 flex-col">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <div className="font-serif text-lg font-semibold">
+                          {q.vehicle.name}
+                        </div>
+                        <div className="mt-0.5 flex items-center gap-3 text-xs text-muted-foreground">
+                          <span className="flex items-center gap-1">
+                            <Users className="h-3 w-3" /> {q.vehicle.passengers}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Briefcase className="h-3 w-3" /> {q.vehicle.luggage}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="font-serif text-xl font-semibold">
+                          {formatCurrency(q.breakdown.total)}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          all-inclusive
+                        </div>
+                      </div>
+                    </div>
+                    {!fits && (
+                      <span className="mt-1 text-[11px] font-medium text-amber-600">
+                        Below requested capacity
+                      </span>
+                    )}
+                    {isSel && (
+                      <span className="mt-auto inline-flex items-center gap-1 text-xs font-medium text-gold">
+                        <Check className="h-3.5 w-3.5" /> Selected
+                      </span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* ── Right: fare + checkout ── */}
