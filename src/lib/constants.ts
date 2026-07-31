@@ -9,6 +9,22 @@ import {
   type CountryCode,
 } from "libphonenumber-js";
 
+/** Vehicle classes that belong to the charter bus lineup — everything
+ * else (sedans, SUVs, sprinters) is the standard chauffeur fleet. */
+export const BUS_VEHICLE_CLASSES = [
+  "MINI_BUS",
+  "MID_SIZE_BUS",
+  "LARGE_BUS",
+  "FULL_SIZE_BUS",
+] as const;
+
+export const BUS_CLASS_LABELS: Record<(typeof BUS_VEHICLE_CLASSES)[number], string> = {
+  MINI_BUS: "Mini Bus",
+  MID_SIZE_BUS: "Mid-Size Bus",
+  LARGE_BUS: "Large Bus",
+  FULL_SIZE_BUS: "Full-Size Bus",
+};
+
 export const SERVICE_AREA_BOUNDS = {
   // Loose bounding box covering the greater Bay Area
   north: 38.6, // Napa/Sonoma

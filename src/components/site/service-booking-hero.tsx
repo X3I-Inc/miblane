@@ -12,20 +12,16 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { BookingWidget } from "@/components/booking/booking-widget";
-import type { BookingType } from "@/lib/booking-draft";
+import type { BookingType, VehicleGroup } from "@/lib/booking-draft";
 import { cn } from "@/lib/utils";
 
-const PILLS: { label: string; icon: LucideIcon; type: BookingType }[] = [
-  { label: "Chauffeur", icon: Car, type: "ONE_WAY" },
-  { label: "Airport", icon: Plane, type: "AIRPORT_TRANSFER" },
-  { label: "Minibus", icon: Bus, type: "HOURLY" },
-];
+type ServiceCategory = "CHAUFFEUR" | "AIRPORT" | "CHARTER_BUS";
 
-function activePillFor(t: BookingType): BookingType {
-  if (t === "AIRPORT_TRANSFER") return "AIRPORT_TRANSFER";
-  if (t === "HOURLY") return "HOURLY";
-  return "ONE_WAY";
-}
+const PILLS: { label: string; icon: LucideIcon; category: ServiceCategory }[] = [
+  { label: "Chauffeur", icon: Car, category: "CHAUFFEUR" },
+  { label: "Airport", icon: Plane, category: "AIRPORT" },
+  { label: "Charter Bus", icon: Bus, category: "CHARTER_BUS" },
+];
 
 export function ServiceBookingHero({
   image,
@@ -48,8 +44,16 @@ export function ServiceBookingHero({
   breadcrumbHref?: string;
   breadcrumbLabel?: string;
 }) {
-  const [type, setType] = useState<BookingType>(defaultType);
-  const active = activePillFor(type);
+  const [category, setCategory] = useState<ServiceCategory>(
+    defaultType === "AIRPORT_TRANSFER" ? "AIRPORT" : "CHAUFFEUR",
+  );
+  const [tripType, setTripType] = useState<BookingType>(
+    defaultType === "AIRPORT_TRANSFER" ? "ONE_WAY" : defaultType,
+  );
+  const isAirport = category === "AIRPORT";
+  const effectiveType: BookingType = isAirport ? "AIRPORT_TRANSFER" : tripType;
+  const effectiveVehicleGroup: VehicleGroup =
+    category === "CHARTER_BUS" ? "BUS" : "STANDARD";
 
   return (
     <section
@@ -106,11 +110,11 @@ export function ServiceBookingHero({
               <button
                 key={p.label}
                 type="button"
-                onClick={() => setType(p.type)}
-                aria-pressed={p.type === active}
+                onClick={() => setCategory(p.category)}
+                aria-pressed={p.category === category}
                 className={cn(
                   "flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors",
-                  p.type === active
+                  p.category === category
                     ? "bg-white text-obsidian"
                     : "text-white/80 hover:bg-white/10",
                 )}
@@ -130,7 +134,7 @@ export function ServiceBookingHero({
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <span className="flex items-center gap-2 text-sm font-medium text-white/80">
-              <Users className="h-4 w-4" /> 1–14 passengers
+              <Users className="h-4 w-4" /> 1–56 passengers
             </span>
             <Link
               href="/services/corporate-travel"
@@ -142,7 +146,11 @@ export function ServiceBookingHero({
 
           {/* Booking widget card */}
           <div id="book" className="mt-5 scroll-mt-24">
-            <BookingWidget controlledType={type} onTypeChange={setType} />
+            <BookingWidget
+              controlledType={effectiveType}
+              onTypeChange={setTripType}
+              controlledVehicleGroup={effectiveVehicleGroup}
+            />
           </div>
 
           <p className="mt-4 text-center text-[13px] text-white/70">

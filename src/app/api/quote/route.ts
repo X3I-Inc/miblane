@@ -14,10 +14,11 @@ const schema = z
     dropoff: placeSchema.optional(),
     pickupAt: z.string().min(1),
     hours: z.number().int().min(1).max(24).optional(),
-    passengers: z.number().int().min(1).max(14).default(1),
+    passengers: z.number().int().min(1).max(60).default(1),
     luggage: z.number().int().min(0).max(30).default(0),
     meetAndGreet: z.boolean().optional(),
     eventId: z.string().optional(),
+    vehicleGroup: z.enum(["STANDARD", "BUS"]).default("STANDARD"),
     gratuityPct: z.number().min(0).max(0.5).optional(),
   })
   .refine((d) => (d.bookingType === "HOURLY" ? !!d.hours : !!d.dropoff?.address), {
@@ -79,6 +80,7 @@ export async function POST(req: Request) {
       meetAndGreet: d.meetAndGreet,
       eventId: d.eventId,
       gratuityPct: d.gratuityPct,
+      vehicleGroup: d.vehicleGroup,
     });
     return NextResponse.json(result);
   } catch (err) {

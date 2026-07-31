@@ -9,8 +9,14 @@ export type BookingType =
   | "HOURLY"
   | "AIRPORT_TRANSFER";
 
+/** Which slice of the fleet to quote — the standard chauffeur fleet
+ * (sedans/SUVs/sprinters) or the charter bus lineup (mini/mid/large/full
+ * size). Selected via the hero pills, filters the /book vehicle list. */
+export type VehicleGroup = "STANDARD" | "BUS";
+
 export interface BookingDraft {
   type: BookingType;
+  vehicleGroup: VehicleGroup;
   pickupAddress: string;
   pickupLat?: number;
   pickupLng?: number;
@@ -32,6 +38,7 @@ export interface BookingDraft {
 export function emptyDraft(): BookingDraft {
   return {
     type: "ONE_WAY",
+    vehicleGroup: "STANDARD",
     pickupAddress: "",
     dropoffAddress: "",
     pickupAt: "",
@@ -50,6 +57,7 @@ export function emptyDraft(): BookingDraft {
 export function draftToParams(d: BookingDraft): URLSearchParams {
   const p = new URLSearchParams();
   p.set("type", d.type);
+  if (d.vehicleGroup !== "STANDARD") p.set("grp", d.vehicleGroup);
   p.set("pickup", d.pickupAddress);
   if (d.pickupLat != null) p.set("plat", String(d.pickupLat));
   if (d.pickupLng != null) p.set("plng", String(d.pickupLng));
@@ -76,8 +84,10 @@ export function paramsToDraft(sp: URLSearchParams): BookingDraft {
     return Number.isFinite(n) ? n : fallback;
   };
   const type = (sp.get("type") as BookingType) || "ONE_WAY";
+  const vehicleGroup: VehicleGroup = sp.get("grp") === "BUS" ? "BUS" : "STANDARD";
   return {
     type,
+    vehicleGroup,
     pickupAddress: sp.get("pickup") || "",
     pickupLat: sp.get("plat") ? Number(sp.get("plat")) : undefined,
     pickupLng: sp.get("plng") ? Number(sp.get("plng")) : undefined,

@@ -9,26 +9,37 @@ import { BookingWidget } from "@/components/booking/booking-widget";
 import { paramsToDraft, type BookingType } from "@/lib/booking-draft";
 import { cn } from "@/lib/utils";
 
-const PILLS: { label: string; icon: LucideIcon; type: BookingType }[] = [
-  { label: "Chauffeur", icon: Car, type: "ONE_WAY" },
-  { label: "Airport", icon: Plane, type: "AIRPORT_TRANSFER" },
-  { label: "Minibus", icon: Bus, type: "HOURLY" },
-];
+/**
+ * The pills (Chauffeur / Airport / Charter Bus) pick a *service category*.
+ * Chauffeur/Charter Bus also drive which slice of the fleet gets quoted on
+ * /book (standard cars vs. buses) — everything else about them is cosmetic
+ * (hero image, marketing framing). The tabs inside the widget (One-way /
+ * Roundtrip / Hourly) pick the *trip type*, independent of category. Airport
+ * is the one exception — it has its own dedicated flow with no trip-type
+ * tabs at all, so selecting it always forces AIRPORT_TRANSFER.
+ */
+type ServiceCategory = "CHAUFFEUR" | "AIRPORT" | "CHARTER_BUS";
 
-/** Which pill is highlighted for the widget's current booking type. */
-function activePillFor(t: BookingType): BookingType {
-  if (t === "AIRPORT_TRANSFER") return "AIRPORT_TRANSFER";
-  if (t === "HOURLY") return "HOURLY";
-  return "ONE_WAY"; // ONE_WAY & ROUND_TRIP fall under "Chauffeur"
-}
+const PILLS: { label: string; icon: LucideIcon; category: ServiceCategory }[] = [
+  { label: "Chauffeur", icon: Car, category: "CHAUFFEUR" },
+  { label: "Airport", icon: Plane, category: "AIRPORT" },
+  { label: "Charter Bus", icon: Bus, category: "CHARTER_BUS" },
+];
 
 export function HeroBooking() {
   const sp = useSearchParams();
   const [initialDraft] = useState(() => paramsToDraft(sp));
-  const [type, setType] = useState<BookingType>(initialDraft.type);
-  const active = activePillFor(type);
-  const isAirport = type === "AIRPORT_TRANSFER";
-  const isMinibus = type === "HOURLY";
+  const [category, setCategory] = useState<ServiceCategory>(() => {
+    if (initialDraft.type === "AIRPORT_TRANSFER") return "AIRPORT";
+    return initialDraft.vehicleGroup === "BUS" ? "CHARTER_BUS" : "CHAUFFEUR";
+  });
+  const [tripType, setTripType] = useState<BookingType>(
+    initialDraft.type === "AIRPORT_TRANSFER" ? "ONE_WAY" : initialDraft.type,
+  );
+  const isAirport = category === "AIRPORT";
+  const isCharterBus = category === "CHARTER_BUS";
+  const effectiveType: BookingType = isAirport ? "AIRPORT_TRANSFER" : tripType;
+  const effectiveVehicleGroup = isCharterBus ? "BUS" : "STANDARD";
 
   return (
     <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-12">
@@ -40,11 +51,11 @@ export function HeroBooking() {
             <button
               key={p.label}
               type="button"
-              onClick={() => setType(p.type)}
-              aria-pressed={p.type === active}
+              onClick={() => setCategory(p.category)}
+              aria-pressed={p.category === category}
               className={cn(
                 "flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors",
-                p.type === active
+                p.category === category
                   ? "bg-lavender text-foreground"
                   : "text-muted-foreground hover:bg-accent",
               )}
@@ -63,7 +74,7 @@ export function HeroBooking() {
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <span className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-            <Users className="h-4 w-4 text-gold" /> 1–14 passengers
+            <Users className="h-4 w-4 text-gold" /> 1–56 passengers
           </span>
           <Link
             href="/services/corporate"
@@ -75,8 +86,9 @@ export function HeroBooking() {
 
         <div id="book" className="mt-4 scroll-mt-24">
           <BookingWidget
-            controlledType={type}
-            onTypeChange={setType}
+            controlledType={effectiveType}
+            onTypeChange={setTripType}
+            controlledVehicleGroup={effectiveVehicleGroup}
             initialDraft={initialDraft}
           />
         </div>
@@ -93,7 +105,7 @@ export function HeroBooking() {
             sizes="(max-width: 1024px) 0px, 45vw"
             className={cn(
               "object-cover transition-opacity duration-500",
-              !isAirport && !isMinibus ? "opacity-100" : "opacity-0",
+              !isAirport && !isCharterBus ? "opacity-100" : "opacity-0",
             )}
           />
           <Image
@@ -108,12 +120,12 @@ export function HeroBooking() {
           />
           <Image
             src="/hero-minibus.jpg"
-            alt="Black Mercedes-Benz Sprinter minibus in the city"
+            alt="Charter bus in the city"
             fill
             sizes="(max-width: 1024px) 0px, 45vw"
             className={cn(
               "object-cover transition-opacity duration-500",
-              isMinibus ? "opacity-100" : "opacity-0",
+              isCharterBus ? "opacity-100" : "opacity-0",
             )}
           />
         </div>

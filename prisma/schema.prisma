@@ -67,6 +67,10 @@ enum VehicleClass {
   VAN
   SPRINTER
   EXECUTIVE_SPRINTER
+  MINI_BUS
+  MID_SIZE_BUS
+  LARGE_BUS
+  FULL_SIZE_BUS
 }
 
 enum PricingRuleType {

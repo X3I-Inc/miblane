@@ -132,10 +132,12 @@ function toDateInputValue(d: Date) {
 export function BookingWidget({
   controlledType,
   onTypeChange,
+  controlledVehicleGroup,
   initialDraft,
 }: {
   controlledType?: BookingType;
   onTypeChange?: (t: BookingType) => void;
+  controlledVehicleGroup?: BookingDraft["vehicleGroup"];
   initialDraft?: BookingDraft;
 } = {}) {
   const router = useRouter();
@@ -153,6 +155,14 @@ export function BookingWidget({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [controlledType]);
+
+  // Same, for the standard-fleet vs. charter-bus pill.
+  useEffect(() => {
+    if (controlledVehicleGroup && controlledVehicleGroup !== draft.vehicleGroup) {
+      setDraft((d) => ({ ...d, vehicleGroup: controlledVehicleGroup }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [controlledVehicleGroup]);
 
   const setPickup = (p: PlaceValue) =>
     setDraft((d) => ({ ...d, pickupAddress: p.address, pickupLat: p.lat, pickupLng: p.lng }));
@@ -332,7 +342,7 @@ export function BookingWidget({
 
           {/* Passengers / luggage */}
           <div className="grid grid-cols-2 gap-3">
-            <CounterBox label="Passengers" icon={Users} value={draft.passengers} min={1} max={14} onChange={(v) => set("passengers", v)} />
+            <CounterBox label="Passengers" icon={Users} value={draft.passengers} min={1} max={60} onChange={(v) => set("passengers", v)} />
             <CounterBox label="Luggage" icon={Briefcase} value={draft.luggage} min={0} max={30} onChange={(v) => set("luggage", v)} />
           </div>
 

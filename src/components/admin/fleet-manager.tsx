@@ -29,7 +29,17 @@ export interface AdminVehicle {
   sortOrder: number;
 }
 
-const CLASSES = ["SEDAN", "SUV", "VAN", "SPRINTER", "EXECUTIVE_SPRINTER"];
+const CLASSES = [
+  "SEDAN",
+  "SUV",
+  "VAN",
+  "SPRINTER",
+  "EXECUTIVE_SPRINTER",
+  "MINI_BUS",
+  "MID_SIZE_BUS",
+  "LARGE_BUS",
+  "FULL_SIZE_BUS",
+];
 
 export function FleetManager({ vehicles }: { vehicles: AdminVehicle[] }) {
   const [editing, setEditing] = useState<AdminVehicle | null>(null);

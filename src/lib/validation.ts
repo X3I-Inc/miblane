@@ -22,7 +22,7 @@ export const quoteRequestSchema = z
     pickupAt: z.string().datetime({ offset: true }).or(z.string().min(1)),
     hours: z.number().int().min(1).max(24).optional(),
     vehicleId: z.string().min(1).optional(),
-    passengers: z.number().int().min(1).max(14).default(1),
+    passengers: z.number().int().min(1).max(60).default(1),
     luggage: z.number().int().min(0).max(30).default(0),
     isRoundTrip: z.boolean().default(false),
     returnAt: z.string().optional(),
@@ -76,7 +76,7 @@ export const createBookingSchema = z
     terminal: z.string().max(60).optional(),
     meetAndGreet: z.boolean().default(false),
 
-    passengers: z.number().int().min(1).max(14),
+    passengers: z.number().int().min(1).max(60),
     luggage: z.number().int().min(0).max(30),
     specialRequests: z.string().max(1000).optional(),
 
@@ -154,11 +154,15 @@ export const vehicleSchema = z.object({
     "VAN",
     "SPRINTER",
     "EXECUTIVE_SPRINTER",
+    "MINI_BUS",
+    "MID_SIZE_BUS",
+    "LARGE_BUS",
+    "FULL_SIZE_BUS",
   ]),
   description: z.string().min(2).max(1000),
   imageUrl: z.string().min(1),
-  passengers: z.number().int().min(1).max(20),
-  luggage: z.number().int().min(0).max(40),
+  passengers: z.number().int().min(1).max(60),
+  luggage: z.number().int().min(0).max(60),
   amenities: z.array(z.string()).default([]),
   hourlyRate: z.number().min(0),
   minHours: z.number().int().min(1).max(12),
@@ -188,7 +192,17 @@ export const pricingRuleSchema = z.object({
   label: z.string().min(1).max(120),
   value: z.number(),
   vehicleClass: z
-    .enum(["SEDAN", "SUV", "VAN", "SPRINTER", "EXECUTIVE_SPRINTER"])
+    .enum([
+      "SEDAN",
+      "SUV",
+      "VAN",
+      "SPRINTER",
+      "EXECUTIVE_SPRINTER",
+      "MINI_BUS",
+      "MID_SIZE_BUS",
+      "LARGE_BUS",
+      "FULL_SIZE_BUS",
+    ])
     .optional()
     .nullable(),
   peakStartMin: z.number().int().min(0).max(1440).optional().nullable(),

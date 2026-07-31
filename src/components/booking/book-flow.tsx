@@ -134,6 +134,7 @@ export function BookFlow() {
           luggage: draft.luggage,
           meetAndGreet: form.meetAndGreet,
           eventId: draft.eventId || undefined,
+          vehicleGroup: draft.vehicleGroup,
           gratuityPct,
         }),
       });
@@ -356,7 +357,7 @@ export function BookFlow() {
 
         {/* Vehicle selection */}
         <h2 className="mb-4 mt-8 font-serif text-2xl font-semibold">
-          Select Your Vehicle
+          {draft.vehicleGroup === "BUS" ? "Select Your Bus" : "Select Your Vehicle"}
         </h2>
 
         {loading && (

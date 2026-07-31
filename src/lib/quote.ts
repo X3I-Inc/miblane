@@ -3,7 +3,7 @@ import { prisma } from "./prisma";
 import { getRoute } from "./maps";
 import { calculateQuote, type PricingRuleInput, type QuoteBreakdown } from "./pricing";
 import { toNumber } from "./utils";
-import { isAirportPlace } from "./constants";
+import { isAirportPlace, BUS_VEHICLE_CLASSES } from "./constants";
 
 export interface QuoteServiceInput {
   bookingType: "ONE_WAY" | "ROUND_TRIP" | "HOURLY" | "AIRPORT_TRANSFER";
@@ -58,6 +58,8 @@ export interface FleetQuoteInput {
   meetAndGreet?: boolean;
   eventId?: string;
   gratuityPct?: number;
+  /** STANDARD = chauffeur fleet (default), BUS = charter bus lineup only. */
+  vehicleGroup?: "STANDARD" | "BUS";
 }
 
 export interface FleetVehicleQuote {
@@ -92,14 +94,26 @@ export interface FleetQuoteResult {
 export async function generateFleetQuotes(
   input: FleetQuoteInput,
 ): Promise<FleetQuoteResult> {
+  const wantsBuses = input.vehicleGroup === "BUS";
   const [vehicles, rules] = await Promise.all([
     prisma.vehicle.findMany({
-      where: { isActive: true },
+      where: {
+        isActive: true,
+        vehicleClass: wantsBuses
+          ? { in: [...BUS_VEHICLE_CLASSES] }
+          : { notIn: [...BUS_VEHICLE_CLASSES] },
+      },
       orderBy: { sortOrder: "asc" },
     }),
     loadRules(),
   ]);
-  if (vehicles.length === 0) throw new Error("No vehicles are configured.");
+  if (vehicles.length === 0) {
+    throw new Error(
+      wantsBuses
+        ? "No charter buses are configured."
+        : "No vehicles are configured.",
+    );
+  }
 
   let distanceMeters = 0;
   let durationSeconds = 0;
