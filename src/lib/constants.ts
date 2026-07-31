@@ -35,6 +35,15 @@ export const CHAUFFEUR_CLASS_LABELS: Record<string, string> = {
   EXECUTIVE_SPRINTER: "First Class",
 };
 
+/** Fixed display order for the /book class cards — Sedan, SUV, First
+ * Class, Sprinter Van — not sorted by price. */
+export const CHAUFFEUR_CLASS_ORDER = [
+  "SEDAN",
+  "SUV",
+  "EXECUTIVE_SPRINTER",
+  "SPRINTER",
+];
+
 export const SERVICE_AREA_BOUNDS = {
   // Loose bounding box covering the greater Bay Area
   north: 38.6, // Napa/Sonoma

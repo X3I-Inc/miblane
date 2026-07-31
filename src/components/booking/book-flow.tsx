@@ -32,6 +32,7 @@ import { paramsToDraft } from "@/lib/booking-draft";
 import {
   BOOKING_TYPE_LABELS,
   CHAUFFEUR_CLASS_LABELS,
+  CHAUFFEUR_CLASS_ORDER,
   COUNTRY_CODES,
 } from "@/lib/constants";
 import { formatCurrency, formatDateTime, cn } from "@/lib/utils";
@@ -264,7 +265,11 @@ export function BookFlow() {
           memberIds: members.map((m) => m.vehicle.id),
         };
       })
-      .sort((a, b) => a.price - b.price);
+      .sort(
+        (a, b) =>
+          CHAUFFEUR_CLASS_ORDER.indexOf(a.vehicleClass) -
+          CHAUFFEUR_CLASS_ORDER.indexOf(b.vehicleClass),
+      );
   }, [data]);
 
   const selectedCountry =
