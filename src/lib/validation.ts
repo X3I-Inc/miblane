@@ -219,6 +219,15 @@ export const vehicleSchema = z.object({
   sortOrder: z.number().int().default(0),
 });
 
+export const driverSchema = z.object({
+  name: z.string().min(2, "Name is required").max(120),
+  phone: z.string().min(7, "Valid phone required").max(30),
+  email: z.string().email().optional().or(z.literal("")),
+  licenseNo: z.string().max(60).optional().or(z.literal("")),
+  status: z.enum(["ACTIVE", "INACTIVE", "ON_TRIP"]).default("ACTIVE"),
+  notes: z.string().max(1000).optional().or(z.literal("")),
+});
+
 export const pricingRuleSchema = z.object({
   type: z.enum([
     "BASE_FARE",
