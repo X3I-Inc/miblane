@@ -101,8 +101,7 @@ async function main() {
       vehicleClass: VehicleClass.EXECUTIVE_SPRINTER,
       description:
         "A mobile boardroom. Conference seating, power, and screens for productive roadshows.",
-      imageUrl:
-        "https://images.unsplash.com/photo-1570125909232-eb263c188f7e?auto=format&fit=crop&w=1200&q=80",
+      imageUrl: "/fleet-firstclass.jpg",
       passengers: 9,
       luggage: 9,
       amenities: ["Wi-Fi", "Conference seating", "4K display", "Power outlets", "Premium audio"],
@@ -120,8 +119,7 @@ async function main() {
       vehicleClass: VehicleClass.SUV,
       description:
         "A refined mid-size luxury SUV for couples and small groups who value comfort and discretion.",
-      imageUrl:
-        "https://images.unsplash.com/photo-1550355291-bbee04a92027?auto=format&fit=crop&w=1200&q=80",
+      imageUrl: "/fleet-suv.jpg",
       passengers: 4,
       luggage: 4,
       amenities: ["Wi-Fi", "Bottled water", "Leather", "Panoramic roof"],
