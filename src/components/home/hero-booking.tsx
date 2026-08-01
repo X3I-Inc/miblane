@@ -2,24 +2,25 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowUpRight, Bus, Car, Plane, Users, type LucideIcon } from "lucide-react";
 import { BookingWidget } from "@/components/booking/booking-widget";
 import { paramsToDraft, type BookingType } from "@/lib/booking-draft";
+import { useServiceCategory, type ServiceCategory } from "./service-category-context";
 import { cn } from "@/lib/utils";
 
 /**
- * The pills (Chauffeur / Airport / Charter Bus) pick a *service category*.
- * Chauffeur/Charter Bus also drive which slice of the fleet gets quoted on
- * /book (standard cars vs. buses) — everything else about them is cosmetic
- * (hero image, marketing framing). The tabs inside the widget (One-way /
- * Roundtrip / Hourly) pick the *trip type*, independent of category. Airport
- * is the one exception — it has its own dedicated flow with no trip-type
- * tabs at all, so selecting it always forces AIRPORT_TRANSFER.
+ * The pills (Chauffeur / Airport / Charter Bus) pick a *service category*,
+ * shared via ServiceCategoryContext so the sections below the hero (fleet
+ * carousel vs. bus showcase) can react to it too. Chauffeur/Charter Bus
+ * also drive which slice of the fleet gets quoted on /book (standard cars
+ * vs. buses) — everything else about them is cosmetic (hero image,
+ * marketing framing). The tabs inside the widget (One-way / Roundtrip /
+ * Hourly) pick the *trip type*, independent of category. Airport is the
+ * one exception — it has its own dedicated flow with no trip-type tabs at
+ * all, so selecting it always forces AIRPORT_TRANSFER.
  */
-type ServiceCategory = "CHAUFFEUR" | "AIRPORT" | "CHARTER_BUS";
-
 const PILLS: { label: string; icon: LucideIcon; category: ServiceCategory }[] = [
   { label: "Chauffeur", icon: Car, category: "CHAUFFEUR" },
   { label: "Airport", icon: Plane, category: "AIRPORT" },
@@ -29,10 +30,18 @@ const PILLS: { label: string; icon: LucideIcon; category: ServiceCategory }[] = 
 export function HeroBooking() {
   const sp = useSearchParams();
   const [initialDraft] = useState(() => paramsToDraft(sp));
-  const [category, setCategory] = useState<ServiceCategory>(() => {
+  const { category, setCategory } = useServiceCategory();
+  const initialCategory = useMemo<ServiceCategory>(() => {
     if (initialDraft.type === "AIRPORT_TRANSFER") return "AIRPORT";
     return initialDraft.vehicleGroup === "BUS" ? "CHARTER_BUS" : "CHAUFFEUR";
-  });
+  }, [initialDraft]);
+  // Seed the shared category from the URL once on mount (can't be done in
+  // useState's initializer since the context default is fixed at Provider
+  // mount, before this component knows about the URL).
+  useEffect(() => {
+    setCategory(initialCategory);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [tripType, setTripType] = useState<BookingType>(
     initialDraft.type === "AIRPORT_TRANSFER" ? "ONE_WAY" : initialDraft.type,
   );

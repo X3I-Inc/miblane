@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import Image from "next/image";
 import { Briefcase, ChevronLeft, ChevronRight, Users } from "lucide-react";
+import { useServiceCategory } from "./service-category-context";
 import { cn } from "@/lib/utils";
 
 interface FleetItem {
@@ -133,7 +134,10 @@ function CardGallery({ images, alt }: { images: string[]; alt: string }) {
 }
 
 export function FleetCarousel() {
+  const { category } = useServiceCategory();
   const trackRef = useRef<HTMLDivElement>(null);
+
+  if (category === "CHARTER_BUS") return null;
 
   const scrollBy = (dir: 1 | -1) => {
     const el = trackRef.current;

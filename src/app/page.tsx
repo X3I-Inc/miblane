@@ -21,6 +21,8 @@ import { SectionHeading } from "@/components/home/section-heading";
 import { FaqAccordion } from "@/components/home/faq-accordion";
 import { VehicleCard } from "@/components/vehicle-card";
 import { FleetCarousel } from "@/components/home/fleet-carousel";
+import { BusShowcase } from "@/components/home/bus-showcase";
+import { ServiceCategoryProvider } from "@/components/home/service-category-context";
 import { ServicesCarousel } from "@/components/home/services-carousel";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -66,17 +68,20 @@ export default async function HomePage() {
     <>
       <Navbar phone={env.companyPhone} />
 
-      {/* ── Hero ─────────────────────────────────────────── */}
-      <section className="overflow-hidden pb-10 pt-5 sm:pt-7">
-        <div className="container">
-          <Suspense fallback={null}>
-            <HeroBooking />
-          </Suspense>
-        </div>
-      </section>
+      <ServiceCategoryProvider>
+        {/* ── Hero ─────────────────────────────────────────── */}
+        <section className="overflow-hidden pb-10 pt-5 sm:pt-7">
+          <div className="container">
+            <Suspense fallback={null}>
+              <HeroBooking />
+            </Suspense>
+          </div>
+        </section>
 
-      {/* ── Fleet carousel ───────────────────────────────── */}
-      <FleetCarousel />
+        {/* ── Fleet carousel (cars) / Bus showcase (charter bus) ──── */}
+        <FleetCarousel />
+        <BusShowcase />
+      </ServiceCategoryProvider>
 
       {/* ── Ready to Ride callout ────────────────────────── */}
       <section className="pb-14 sm:pb-20">
