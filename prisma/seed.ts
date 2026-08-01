@@ -21,10 +21,10 @@ async function main() {
   const vehicles = [
     {
       slug: "premium-sedan",
-      name: "Vehicle to be announced",
+      name: "Mercedes-Benz E-Class",
       vehicleClass: VehicleClass.SEDAN,
       description:
-        "Book now to lock in this tier's pricing — the specific vehicle will be confirmed ahead of your ride.",
+        "A refined, understated luxury sedan for everyday executive travel and airport runs.",
       imageUrl: "/fleet-sedan-1.jpg",
       gallery: ["/fleet-sedan-1.jpg"],
       passengers: 3,
