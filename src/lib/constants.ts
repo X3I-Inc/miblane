@@ -25,23 +25,46 @@ export const BUS_CLASS_LABELS: Record<(typeof BUS_VEHICLE_CLASSES)[number], stri
   FULL_SIZE_BUS: "Full-Size Bus",
 };
 
-/** Display label for each standard (non-bus) vehicle class, used to group
- * the /book vehicle picker into one card per class instead of one per
- * individual vehicle. */
-export const CHAUFFEUR_CLASS_LABELS: Record<string, string> = {
+/**
+ * Marketing category per standard (non-bus) vehicle — deliberately *not*
+ * derived from vehicleClass, because "First Class" bundles the flagship
+ * sedan (S-Class) and flagship SUV (Escalade) together, cutting across
+ * the SEDAN/SUV class boundary. Keyed by slug so it's explicit which
+ * physical vehicle sits in which tier; a vehicle with no entry here
+ * falls back to its raw vehicleClass as its own category (see
+ * CHAUFFEUR_CATEGORY_LABELS below).
+ *
+ * "Premium Sedan" currently has no vehicle assigned — there's no second
+ * sedan below the S-Class yet — so that card just won't render until
+ * one exists. That's expected, not a bug.
+ */
+export const CHAUFFEUR_CATEGORY_BY_SLUG: Record<string, string> = {
+  "mercedes-s-class": "FIRST_CLASS",
+  "cadillac-escalade": "FIRST_CLASS",
+  "chevrolet-suburban": "PREMIUM_SUV",
+  "luxury-suv": "PREMIUM_SUV",
+  "mercedes-sprinter": "SPRINTER_VAN",
+  "executive-sprinter": "EXECUTIVE_SPRINTER",
+};
+
+export const CHAUFFEUR_CATEGORY_LABELS: Record<string, string> = {
+  FIRST_CLASS: "First Class",
+  PREMIUM_SUV: "Premium SUV",
+  SPRINTER_VAN: "Sprinter Van",
+  EXECUTIVE_SPRINTER: "Executive Sprinter",
+  // Fallbacks for any vehicle not yet in CHAUFFEUR_CATEGORY_BY_SLUG —
+  // shows its raw class rather than silently mislabeling it.
   SEDAN: "Premium Sedan",
   SUV: "Premium SUV",
   SPRINTER: "Sprinter Van",
-  EXECUTIVE_SPRINTER: "First Class",
 };
 
-/** Fixed display order for the /book class cards — Sedan, SUV, First
- * Class, Sprinter Van — not sorted by price. */
-export const CHAUFFEUR_CLASS_ORDER = [
-  "SEDAN",
-  "SUV",
+/** Fixed display order for the /book class cards — not sorted by price. */
+export const CHAUFFEUR_CATEGORY_ORDER = [
+  "FIRST_CLASS",
+  "PREMIUM_SUV",
   "EXECUTIVE_SPRINTER",
-  "SPRINTER",
+  "SPRINTER_VAN",
 ];
 
 export const SERVICE_AREA_BOUNDS = {

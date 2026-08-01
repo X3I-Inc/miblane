@@ -44,8 +44,8 @@ async function main() {
       vehicleClass: VehicleClass.SUV,
       description:
         "Commanding full-size luxury SUV with generous space for passengers and luggage alike.",
-      imageUrl:
-        "https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?auto=format&fit=crop&w=1200&q=80",
+      imageUrl: "/first-class-2.jpg",
+      gallery: ["/first-class-2.jpg", "/first-class-1.jpg", "/first-class-3.jpg", "/first-class-4.jpg"],
       passengers: 6,
       luggage: 6,
       amenities: ["Wi-Fi", "Bottled water", "Captain seats", "Privacy glass", "USB-C"],

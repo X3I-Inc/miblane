@@ -9,6 +9,8 @@ import {
   Briefcase,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Loader2,
   Lock,
   MapPin,
@@ -31,8 +33,9 @@ import {
 import { paramsToDraft } from "@/lib/booking-draft";
 import {
   BOOKING_TYPE_LABELS,
-  CHAUFFEUR_CLASS_LABELS,
-  CHAUFFEUR_CLASS_ORDER,
+  CHAUFFEUR_CATEGORY_BY_SLUG,
+  CHAUFFEUR_CATEGORY_LABELS,
+  CHAUFFEUR_CATEGORY_ORDER,
   COUNTRY_CODES,
 } from "@/lib/constants";
 import { formatCurrency, formatDateTime, cn } from "@/lib/utils";
@@ -62,6 +65,7 @@ interface VehicleQuote {
     vehicleClass: string;
     description: string;
     imageUrl: string;
+    gallery: string[];
     passengers: number;
     luggage: number;
     amenities: string[];
@@ -93,6 +97,80 @@ const GROUP_SIZE_TIERS = [
   { label: "29 - 35", min: 29, max: 35 },
   { label: "36 - 56", min: 36, max: 56 },
 ] as const;
+
+/** Small swipeable/arrow-navigable photo gallery for a vehicle card —
+ * exterior, interior, whatever's in the vehicle's `gallery` array. Falls
+ * back to a single static image when there's nothing to page through.
+ * Arrow clicks stop propagation so they don't also select the card. */
+function VehicleImageGallery({
+  images,
+  alt,
+  className,
+  overlay,
+}: {
+  images: string[];
+  alt: string;
+  className?: string;
+  overlay?: React.ReactNode;
+}) {
+  const [i, setI] = useState(0);
+  const n = images.length;
+  const go = (e: React.MouseEvent, d: number) => {
+    e.stopPropagation();
+    e.preventDefault();
+    setI((p) => (p + d + n) % n);
+  };
+
+  return (
+    <div className={cn("relative overflow-hidden bg-secondary", className)}>
+      {images.map((src, idx) => (
+        <Image
+          key={src}
+          src={src}
+          alt={`${alt} — photo ${idx + 1}`}
+          fill
+          sizes="150px"
+          className={cn(
+            "object-cover transition-opacity duration-300",
+            idx === i ? "opacity-100" : "pointer-events-none opacity-0",
+          )}
+        />
+      ))}
+      {n > 1 && (
+        <>
+          <button
+            type="button"
+            aria-label="Previous photo"
+            onClick={(e) => go(e, -1)}
+            className="absolute left-1 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-foreground shadow-sm hover:bg-white"
+          >
+            <ChevronLeft className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            aria-label="Next photo"
+            onClick={(e) => go(e, 1)}
+            className="absolute right-1 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-foreground shadow-sm hover:bg-white"
+          >
+            <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+          <div className="absolute bottom-1 left-1/2 z-10 flex -translate-x-1/2 gap-1">
+            {images.map((_, idx) => (
+              <span
+                key={idx}
+                className={cn(
+                  "h-1 rounded-full transition-all",
+                  idx === i ? "w-3 bg-white" : "w-1 bg-white/60",
+                )}
+              />
+            ))}
+          </div>
+        </>
+      )}
+      {overlay}
+    </div>
+  );
+}
 
 export function BookFlow() {
   const router = useRouter();
@@ -227,20 +305,24 @@ export function BookFlow() {
 
   const selected = data?.quotes.find((q) => q.vehicle.id === selectedId) ?? null;
 
-  /** Standard (non-bus) vehicles grouped one card per vehicleClass instead
-   * of one per individual vehicle — same idea as the bus grid, applied to
-   * the regular fleet. Each card picks the cheapest fitting vehicle in its
-   * class as the "representative" that actually gets booked. */
+  /** Standard (non-bus) vehicles grouped one card per marketing category
+   * (see CHAUFFEUR_CATEGORY_BY_SLUG) instead of one per individual vehicle
+   * or raw vehicleClass — "First Class" bundles the flagship sedan and
+   * flagship SUV together, cutting across the SEDAN/SUV class boundary.
+   * Each card picks the cheapest fitting vehicle in its category as the
+   * "representative" that actually gets booked. */
   const groupedStandard = useMemo(() => {
     if (!data) return [];
-    const byClass = new Map<string, VehicleQuote[]>();
+    const byCategory = new Map<string, VehicleQuote[]>();
     for (const q of data.quotes) {
-      const arr = byClass.get(q.vehicle.vehicleClass) ?? [];
+      const category =
+        CHAUFFEUR_CATEGORY_BY_SLUG[q.vehicle.slug] ?? q.vehicle.vehicleClass;
+      const arr = byCategory.get(category) ?? [];
       arr.push(q);
-      byClass.set(q.vehicle.vehicleClass, arr);
+      byCategory.set(category, arr);
     }
-    return [...byClass.entries()]
-      .map(([vehicleClass, members]) => {
+    return [...byCategory.entries()]
+      .map(([category, members]) => {
         const fitting = members.filter((m) => m.vehicle.fitsRequest);
         const pool = fitting.length ? fitting : members;
         const rep = pool.reduce((a, b) =>
@@ -250,10 +332,11 @@ export function BookFlow() {
         const luggage = members.map((m) => m.vehicle.luggage);
         const prices = members.map((m) => m.breakdown.total);
         return {
-          vehicleClass,
-          label: CHAUFFEUR_CLASS_LABELS[vehicleClass] ?? vehicleClass,
+          category,
+          label: CHAUFFEUR_CATEGORY_LABELS[category] ?? category,
           description: members.map((m) => m.vehicle.name).join(", "),
           imageUrl: rep.vehicle.imageUrl,
+          gallery: rep.vehicle.gallery?.length ? rep.vehicle.gallery : [rep.vehicle.imageUrl],
           passengersMin: Math.min(...passengers),
           passengersMax: Math.max(...passengers),
           luggageMin: Math.min(...luggage),
@@ -267,8 +350,8 @@ export function BookFlow() {
       })
       .sort(
         (a, b) =>
-          CHAUFFEUR_CLASS_ORDER.indexOf(a.vehicleClass) -
-          CHAUFFEUR_CLASS_ORDER.indexOf(b.vehicleClass),
+          CHAUFFEUR_CATEGORY_ORDER.indexOf(a.category) -
+          CHAUFFEUR_CATEGORY_ORDER.indexOf(b.category),
       );
   }, [data]);
 
@@ -541,18 +624,22 @@ export function BookFlow() {
                 const isSel = q.vehicle.id === selectedId;
                 const fits = q.vehicle.fitsRequest;
                 return (
-                  <button
+                  <div
                     key={q.vehicle.id}
-                    type="button"
-                    disabled={!fits}
+                    role="button"
+                    tabIndex={fits ? 0 : -1}
                     aria-disabled={!fits}
                     onClick={() => fits && setSelectedId(q.vehicle.id)}
+                    onKeyDown={(e) => {
+                      if (fits && (e.key === "Enter" || e.key === " ")) {
+                        e.preventDefault();
+                        setSelectedId(q.vehicle.id);
+                      }
+                    }}
                     className={cn(
                       "relative flex flex-col rounded-xl border bg-card p-5 text-left transition-all",
                       fits
-                        ? isSel
-                          ? "border-gold ring-2 ring-gold/30"
-                          : "hover:border-foreground/30"
+                        ? cn("cursor-pointer", isSel ? "border-gold ring-2 ring-gold/30" : "hover:border-foreground/30")
                         : "cursor-not-allowed opacity-60",
                     )}
                   >
@@ -567,20 +654,18 @@ export function BookFlow() {
                     <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
                       {q.vehicle.description}
                     </p>
-                    <div className="relative mt-3 h-32 w-full overflow-hidden rounded-lg bg-secondary">
-                      <Image
-                        src={q.vehicle.imageUrl}
-                        alt={q.vehicle.name}
-                        fill
-                        sizes="(max-width: 640px) 100vw, 320px"
-                        className="object-cover"
-                      />
-                      {!fits && (
-                        <div className="absolute inset-0 flex items-center justify-center bg-background/80 px-3 text-center text-xs font-medium text-amber-700">
-                          Below requested capacity
-                        </div>
-                      )}
-                    </div>
+                    <VehicleImageGallery
+                      images={q.vehicle.gallery?.length ? q.vehicle.gallery : [q.vehicle.imageUrl]}
+                      alt={q.vehicle.name}
+                      className="mt-3 h-32 w-full rounded-lg"
+                      overlay={
+                        !fits && (
+                          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-background/80 px-3 text-center text-xs font-medium text-amber-700">
+                            Below requested capacity
+                          </div>
+                        )
+                      }
+                    />
                     <div className="mt-3 flex items-end justify-between">
                       <span className="flex items-center gap-1 text-sm text-muted-foreground">
                         <Users className="h-4 w-4" /> {q.vehicle.passengers}
@@ -594,7 +679,7 @@ export function BookFlow() {
                         </div>
                       </div>
                     </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>
@@ -612,30 +697,30 @@ export function BookFlow() {
                   ? `${g.luggageMin}`
                   : `${g.luggageMin}-${g.luggageMax}`;
               return (
-                <button
-                  key={g.vehicleClass}
-                  type="button"
-                  disabled={!g.fits}
+                <div
+                  key={g.category}
+                  role="button"
+                  tabIndex={g.fits ? 0 : -1}
                   aria-disabled={!g.fits}
                   onClick={() => g.fits && setSelectedId(g.representativeId)}
+                  onKeyDown={(e) => {
+                    if (g.fits && (e.key === "Enter" || e.key === " ")) {
+                      e.preventDefault();
+                      setSelectedId(g.representativeId);
+                    }
+                  }}
                   className={cn(
                     "flex w-full gap-4 rounded-xl border bg-card p-4 text-left transition-all",
                     g.fits
-                      ? isSel
-                        ? "border-gold ring-2 ring-gold/30"
-                        : "hover:border-foreground/30"
+                      ? cn("cursor-pointer", isSel ? "border-gold ring-2 ring-gold/30" : "hover:border-foreground/30")
                       : "cursor-not-allowed opacity-50",
                   )}
                 >
-                  <div className="relative h-24 w-36 shrink-0 overflow-hidden rounded-lg bg-secondary">
-                    <Image
-                      src={g.imageUrl}
-                      alt={g.label}
-                      fill
-                      sizes="150px"
-                      className="object-cover"
-                    />
-                  </div>
+                  <VehicleImageGallery
+                    images={g.gallery}
+                    alt={g.label}
+                    className="h-24 w-36 shrink-0 rounded-lg"
+                  />
                   <div className="flex flex-1 flex-col">
                     <div className="flex items-start justify-between gap-3">
                       <div>
@@ -675,7 +760,7 @@ export function BookFlow() {
                       </span>
                     )}
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>

@@ -70,6 +70,7 @@ export interface FleetVehicleQuote {
     vehicleClass: string;
     description: string;
     imageUrl: string;
+    gallery: string[];
     passengers: number;
     luggage: number;
     amenities: string[];
@@ -174,6 +175,7 @@ export async function generateFleetQuotes(
         vehicleClass: vehicle.vehicleClass,
         description: vehicle.description,
         imageUrl: vehicle.imageUrl,
+        gallery: vehicle.gallery,
         passengers: vehicle.passengers,
         luggage: vehicle.luggage,
         amenities: vehicle.amenities,
