@@ -15,19 +15,19 @@ interface ServiceItem {
 const SERVICES: ServiceItem[] = [
   {
     title: "Airport Transfers",
-    image: "/service-airport.jpg",
+    image: "/first-class-2.jpg",
     description: "Flight-tracked pickups and drop-offs at SFO, OAK & SJC.",
     href: "/services/airport-transfers",
   },
   {
     title: "Corporate Travel",
-    image: "/service-corporate.jpg",
+    image: "/first-class-3.jpg",
     description: "Executive transport for meetings, roadshows, and teams.",
     href: "/services/corporate",
   },
   {
     title: "Events & Nights Out",
-    image: "/service-events.jpg",
+    image: "/first-class-4.jpg",
     description: "Concerts, games, and galas — arrive together, in style.",
     href: "/services/events",
   },
