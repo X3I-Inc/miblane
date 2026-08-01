@@ -145,8 +145,11 @@ export async function confirmBookingPaid(params: {
   });
   if (!booking) throw new Error(`Booking ${params.bookingId} not found`);
 
-  // Idempotency — already confirmed
-  if (booking.status !== "AWAITING_PAYMENT" && booking.status !== "PENDING") {
+  // Idempotency — only process the transition out of AWAITING_PAYMENT once.
+  // PENDING means payment already succeeded and is awaiting admin
+  // confirmation; a webhook retry at that point must be a no-op, not a
+  // re-send of the payment-received email.
+  if (booking.status !== "AWAITING_PAYMENT") {
     return booking;
   }
 
@@ -170,9 +173,11 @@ export async function confirmBookingPaid(params: {
       });
     }
 
+    // Paid, but not yet CONFIRMED — an admin has to approve or deny it
+    // first (via the dashboard or the buttons in adminNewBooking's email).
     const b = await tx.booking.update({
       where: { id: booking.id },
-      data: { status: "CONFIRMED", amountPaid: newAmountPaid },
+      data: { status: "PENDING", amountPaid: newAmountPaid },
       include: { vehicle: true },
     });
 
@@ -211,8 +216,7 @@ export async function confirmBookingPaid(params: {
   });
 
   const emailData = toEmailBooking(updated);
-  sendEmail.bookingConfirmation(emailData);
-  if (invoice) sendEmail.paymentReceipt(emailData, invoice.number);
+  if (invoice) sendEmail.paymentReceivedPending(emailData, invoice.number);
   sendEmail.adminNewBooking(emailData);
 
   return updated;

@@ -52,6 +52,98 @@ export async function updateBookingStatus(id: string, status: string) {
   return { ok: true };
 }
 
+/** Approve a PENDING (paid, awaiting review) booking — the "second" email
+ * the customer gets, confirming their ride. */
+export async function confirmPendingBooking(id: string) {
+  const session = await guard();
+  const booking = await prisma.booking.findUnique({ where: { id } });
+  if (!booking) throw new Error("Booking not found");
+  if (booking.status !== "PENDING") {
+    throw new Error("Only pending bookings can be confirmed.");
+  }
+
+  const updated = await prisma.booking.update({
+    where: { id },
+    data: { status: "CONFIRMED" },
+    include: { vehicle: true },
+  });
+  await audit(session.sub, "booking.confirm", id);
+
+  sendEmail.bookingConfirmation(toEmailBooking(updated));
+
+  revalidatePath(`/admin/bookings/${id}`);
+  revalidatePath("/admin/bookings");
+  revalidatePath("/admin");
+  return { ok: true };
+}
+
+/** Deny a PENDING booking — always refunds the payment already captured,
+ * and sends the customer a single combined denial + refund email (the
+ * "second" email on this branch, mirroring confirmPendingBooking). */
+export async function denyPendingBooking(id: string, reason: string) {
+  const session = await guard();
+  const booking = await prisma.booking.findUnique({
+    where: { id },
+    include: { payments: true },
+  });
+  if (!booking) throw new Error("Booking not found");
+  if (booking.status !== "PENDING") {
+    throw new Error("Only pending bookings can be denied.");
+  }
+
+  const payment = booking.payments.find(
+    (p) => p.status === "SUCCEEDED" || p.status === "PARTIALLY_REFUNDED",
+  );
+  const canRefund =
+    payment && (payment.stripePaymentIntentId || payment.stripeChargeId);
+
+  let refundedDollars = 0;
+
+  if (canRefund && payment) {
+    const remaining = toNumber(payment.amount) - toNumber(payment.amountRefunded);
+    if (remaining > 0.01) {
+      const stripe = getStripe();
+      const refund = await stripe.refunds.create({
+        ...(payment.stripePaymentIntentId
+          ? { payment_intent: payment.stripePaymentIntentId }
+          : { charge: payment.stripeChargeId! }),
+        reason: "requested_by_customer",
+      });
+      refundedDollars = remaining;
+
+      await prisma.payment.update({
+        where: { id: payment.id },
+        data: {
+          amountRefunded: toNumber(payment.amountRefunded) + remaining,
+          status: "REFUNDED",
+        },
+      });
+    }
+  }
+
+  const updated = await prisma.booking.update({
+    where: { id },
+    data: {
+      status: "REFUNDED",
+      cancelledAt: new Date(),
+      cancelReason: reason,
+    },
+    include: { vehicle: true },
+  });
+
+  await audit(session.sub, "booking.deny", id, {
+    reason,
+    refundedAmount: refundedDollars || undefined,
+  });
+
+  sendEmail.bookingDenied(toEmailBooking(updated), refundedDollars);
+
+  revalidatePath(`/admin/bookings/${id}`);
+  revalidatePath("/admin/bookings");
+  revalidatePath("/admin");
+  return { ok: true };
+}
+
 export async function assignDriver(id: string, driverId: string | null) {
   const session = await guard();
   const booking = await prisma.booking.update({

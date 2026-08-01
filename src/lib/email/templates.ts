@@ -82,7 +82,7 @@ function heading(text: string): string {
 export function bookingConfirmationEmail(b: EmailBooking) {
   const body = `
     ${heading("Your ride is confirmed")}
-    <p style="color:#555;line-height:1.6;">Dear ${b.customerName}, thank you for choosing MiB Lane. Your chauffeur reservation is confirmed and a professional driver will be assigned ahead of your pickup.</p>
+    <p style="color:#555;line-height:1.6;">Dear ${b.customerName}, great news — your chauffeur reservation has been reviewed and confirmed. A professional driver will be assigned ahead of your pickup.</p>
     ${rideDetails(b)}
     <div style="background:#faf8f3;border:1px solid #eee;border-radius:8px;padding:16px 20px;margin:16px 0;">
       <div style="display:flex;justify-content:space-between;font-size:15px;">
@@ -95,17 +95,38 @@ export function bookingConfirmationEmail(b: EmailBooking) {
   return { subject: `Confirmed · ${b.reference} · MiB Lane`, html: shell("Booking Confirmed", body) };
 }
 
-export function paymentReceiptEmail(b: EmailBooking, invoiceNumber: string) {
+/**
+ * First of the two customer emails in the payment flow: fires the moment
+ * Stripe payment succeeds. Combines the payment receipt with a "pending
+ * admin confirmation" notice — the booking isn't CONFIRMED yet, an admin
+ * still has to approve or deny it. The second email (confirmed or
+ * denied+refunded) follows once that decision is made.
+ */
+export function paymentReceivedPendingEmail(b: EmailBooking, invoiceNumber: string) {
   const body = `
-    ${heading("Payment receipt")}
-    <p style="color:#555;line-height:1.6;">We've received your payment. This message serves as your official receipt.</p>
+    ${heading("Payment received — reservation pending confirmation")}
+    <p style="color:#555;line-height:1.6;">Dear ${b.customerName}, thank you for your payment. This message serves as your receipt. Your reservation is now pending confirmation from our team — we'll email you again as soon as it's confirmed, typically within a few hours.</p>
     <p style="color:#888;font-size:13px;">Invoice <strong style="color:${INK};">${invoiceNumber}</strong></p>
     ${rideDetails(b)}
     <div style="background:#faf8f3;border:1px solid #eee;border-radius:8px;padding:16px 20px;margin:16px 0;">
       <div style="display:flex;justify-content:space-between;font-size:14px;color:#888;margin-bottom:8px;"><span>Amount paid</span><strong style="color:${INK};">${formatCurrency(Number(b.amountPaid ?? b.total))}</strong></div>
     </div>
   `;
-  return { subject: `Receipt · ${invoiceNumber} · MiB Lane`, html: shell("Payment Receipt", body) };
+  return { subject: `Payment received · ${b.reference} · Pending confirmation`, html: shell("Payment Received", body) };
+}
+
+/**
+ * Second email on the denial branch: fires when an admin denies a pending
+ * booking. Combines the cancellation notice and refund confirmation into
+ * one message rather than two.
+ */
+export function bookingDeniedEmail(b: EmailBooking, refundAmount: number) {
+  const body = `
+    ${heading("Unable to confirm your reservation")}
+    <p style="color:#555;line-height:1.6;">Dear ${b.customerName}, we're sorry — we're unable to confirm reservation <strong>${b.reference}</strong>. A full refund of <strong>${formatCurrency(refundAmount)}</strong> has been issued to your original payment method and should appear within 5–10 business days.</p>
+    ${rideDetails(b)}
+  `;
+  return { subject: `Unable to confirm · ${b.reference} · MiB Lane`, html: shell("Reservation Not Confirmed", body) };
 }
 
 export function rideReminderEmail(b: EmailBooking) {
@@ -164,14 +185,17 @@ export function refundEmail(b: EmailBooking, amount: number) {
 
 export function adminNotificationEmail(b: EmailBooking) {
   const body = `
-    ${heading("New booking received")}
-    <p style="color:#555;line-height:1.6;">A new reservation has been paid and confirmed.</p>
+    ${heading("New booking — pending confirmation")}
+    <p style="color:#555;line-height:1.6;">A new reservation has been paid and is awaiting your confirmation.</p>
     ${rideDetails(b)}
     <p style="font-size:14px;">Customer: <strong>${b.customerName}</strong> · ${b.customerEmail}${b.customerPhone ? ` · ${b.customerPhone}` : ""}</p>
-    <a href="${env.appUrl}/admin/bookings/${b.id}" style="display:inline-block;background:#b91c1c;color:#fff;text-decoration:none;padding:12px 24px;border-radius:6px;font-size:14px;margin-top:8px;">CANCEL &amp; REFUND</a>
-    <p style="color:#999;font-size:12px;margin-top:8px;">Opens this booking in the admin dashboard, where you can cancel and issue a refund (login required).</p>
+    <div style="margin-top:12px;">
+      <a href="${env.appUrl}/admin/bookings/${b.id}" style="display:inline-block;background:#15803d;color:#fff;text-decoration:none;padding:12px 24px;border-radius:6px;font-size:14px;margin-right:10px;">CONFIRM BOOKING</a>
+      <a href="${env.appUrl}/admin/bookings/${b.id}" style="display:inline-block;background:#b91c1c;color:#fff;text-decoration:none;padding:12px 24px;border-radius:6px;font-size:14px;">DENY &amp; REFUND</a>
+    </div>
+    <p style="color:#999;font-size:12px;margin-top:8px;">Both open this booking in the admin dashboard, where you can confirm it or deny and automatically refund it (login required).</p>
   `;
-  return { subject: `🔔 New booking ${b.reference} — ${formatCurrency(Number(b.total))}`, html: shell("New Booking", body) };
+  return { subject: `🔔 Pending booking ${b.reference} — ${formatCurrency(Number(b.total))}`, html: shell("New Booking", body) };
 }
 
 export interface BusQuoteEmailData {

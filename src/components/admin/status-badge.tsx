@@ -2,7 +2,7 @@ import { Badge } from "@/components/ui/badge";
 import { BOOKING_STATUS_LABELS } from "@/lib/constants";
 
 const VARIANT: Record<string, "default" | "success" | "warning" | "destructive" | "muted" | "gold"> = {
-  PENDING: "muted",
+  PENDING: "warning",
   AWAITING_PAYMENT: "warning",
   CONFIRMED: "success",
   ASSIGNED: "gold",

@@ -5,6 +5,8 @@ import { Loader2 } from "lucide-react";
 import {
   assignDriver,
   cancelBooking,
+  confirmPendingBooking,
+  denyPendingBooking,
   updateBookingNotes,
   updateBookingStatus,
 } from "@/lib/actions/bookings";
@@ -48,6 +50,47 @@ export function BookingActions({
 
   return (
     <div className="space-y-6">
+      {/* Pending confirmation — paid, awaiting admin review */}
+      {status === "PENDING" && (
+        <div className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-4">
+          <div className="text-sm font-medium text-amber-800">
+            Payment received — awaiting your confirmation
+          </div>
+          <p className="text-xs text-amber-700">
+            The customer has been emailed a receipt and told their reservation
+            is pending. Confirming or denying sends them a second email with
+            the outcome.
+          </p>
+          <div className="flex gap-2">
+            <Button
+              className="flex-1 bg-emerald-700 text-white hover:bg-emerald-800"
+              disabled={pending}
+              onClick={() =>
+                run(() => confirmPendingBooking(bookingId), "Booking confirmed.")
+              }
+            >
+              Confirm Booking
+            </Button>
+            <Button
+              variant="outline"
+              className="flex-1 border-destructive/40 text-destructive hover:bg-destructive/10"
+              disabled={pending}
+              onClick={() => {
+                if (!window.confirm(`Deny this booking and refund $${amountPaid.toFixed(2)}?`))
+                  return;
+                const reason = window.prompt("Reason for denial?") ?? "Denied by admin";
+                run(
+                  () => denyPendingBooking(bookingId, reason),
+                  "Booking denied and refunded.",
+                );
+              }}
+            >
+              Deny &amp; Refund
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* Status */}
       <div>
         <Label className="mb-2 block">Update Status</Label>

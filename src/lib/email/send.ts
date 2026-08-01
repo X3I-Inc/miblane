@@ -46,8 +46,12 @@ export const sendEmail = {
     const { subject, html } = T.bookingConfirmationEmail(b);
     safe(deliver(b.customerEmail, subject, html));
   },
-  paymentReceipt(b: EmailBooking, invoiceNumber: string) {
-    const { subject, html } = T.paymentReceiptEmail(b, invoiceNumber);
+  paymentReceivedPending(b: EmailBooking, invoiceNumber: string) {
+    const { subject, html } = T.paymentReceivedPendingEmail(b, invoiceNumber);
+    safe(deliver(b.customerEmail, subject, html));
+  },
+  bookingDenied(b: EmailBooking, refundAmount: number) {
+    const { subject, html } = T.bookingDeniedEmail(b, refundAmount);
     safe(deliver(b.customerEmail, subject, html));
   },
   rideReminder(b: EmailBooking) {

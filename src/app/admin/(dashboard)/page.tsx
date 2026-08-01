@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   CalendarClock,
+  Clock,
   DollarSign,
   TrendingUp,
   Users,
@@ -24,6 +25,7 @@ export default async function AdminDashboard() {
     recent,
     statusCounts,
     leadCount,
+    pendingCount,
   ] = await Promise.all([
     prisma.booking.aggregate({
       _sum: { amountPaid: true },
@@ -50,6 +52,7 @@ export default async function AdminDashboard() {
     }),
     prisma.booking.groupBy({ by: ["status"], _count: true }),
     prisma.contactLead.count({ where: { status: "NEW" } }),
+    prisma.booking.count({ where: { status: "PENDING" } }),
   ]);
 
   const totalRevenue = toNumber(revenueAgg._sum.amountPaid);
@@ -59,6 +62,7 @@ export default async function AdminDashboard() {
     { label: "Total Revenue", value: formatCurrency(totalRevenue), icon: DollarSign },
     { label: "This Month", value: formatCurrency(monthRevenue), icon: TrendingUp },
     { label: "Total Bookings", value: String(totalBookings), icon: CalendarClock },
+    { label: "Pending Confirmation", value: String(pendingCount), icon: Clock },
     { label: "New Leads", value: String(leadCount), icon: Users },
   ];
 
@@ -67,7 +71,7 @@ export default async function AdminDashboard() {
       <PageHeader title="Dashboard" description="Revenue, bookings, and operations at a glance." />
       <div className="space-y-8 p-6">
         {/* Stats */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {stats.map((s) => (
             <div key={s.label} className="rounded-xl border bg-card p-5">
               <div className="flex items-center justify-between">

@@ -36,7 +36,7 @@ const FLEET: FleetItem[] = [
     ],
     passengers: "4-6",
     luggage: "4-7",
-    description: "Cadillac Escalade, Chevrolet Suburban, or similar.",
+    description: "Chevrolet Suburban, GMC Yukon, or similar.",
   },
   {
     name: "First class",
@@ -46,9 +46,9 @@ const FLEET: FleetItem[] = [
       "/fleet-firstclass-3.jpg",
       "/fleet-firstclass-4.jpg",
     ],
-    passengers: "9",
-    luggage: "9",
-    description: "Executive Sprinter — a mobile boardroom with conference seating and power.",
+    passengers: "3-6",
+    luggage: "3-6",
+    description: "Cadillac Escalade, Mercedes-Benz S-Class, or similar.",
   },
   {
     name: "Sprinter van",

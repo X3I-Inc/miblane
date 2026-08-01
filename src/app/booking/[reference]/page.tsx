@@ -124,7 +124,9 @@ export default async function ConfirmationPage({
               <p className="mt-2 text-muted-foreground">
                 {isConfirmed
                   ? "A confirmation and receipt are on the way to your inbox."
-                  : "We're finalizing your payment. This page will update once confirmed."}
+                  : booking.status === "PENDING"
+                    ? "We've received your payment and a receipt is on its way. Your reservation is pending confirmation from our team — you'll get an email as soon as it's confirmed."
+                    : "We're finalizing your payment. This page will update once confirmed."}
               </p>
               <div className="mt-4 flex items-center justify-center gap-3">
                 <Badge variant="gold" className="text-sm">
