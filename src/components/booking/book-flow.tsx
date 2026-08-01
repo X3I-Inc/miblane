@@ -33,7 +33,6 @@ import {
 import { paramsToDraft } from "@/lib/booking-draft";
 import {
   BOOKING_TYPE_LABELS,
-  CHAUFFEUR_CATEGORY_BY_SLUG,
   CHAUFFEUR_CATEGORY_LABELS,
   CHAUFFEUR_CATEGORY_ORDER,
   COUNTRY_CODES,
@@ -305,18 +304,16 @@ export function BookFlow() {
 
   const selected = data?.quotes.find((q) => q.vehicle.id === selectedId) ?? null;
 
-  /** Standard (non-bus) vehicles grouped one card per marketing category
-   * (see CHAUFFEUR_CATEGORY_BY_SLUG) instead of one per individual vehicle
-   * or raw vehicleClass — "First Class" bundles the flagship sedan and
-   * flagship SUV together, cutting across the SEDAN/SUV class boundary.
-   * Each card picks the cheapest fitting vehicle in its category as the
-   * "representative" that actually gets booked. */
+  /** Standard (non-bus) vehicles grouped one card per vehicleClass instead
+   * of one per individual vehicle — Premium Sedan, Premium SUV, First
+   * Class (Executive Sprinter), Sprinter Van. Each card picks the
+   * cheapest fitting vehicle in its class as the "representative" that
+   * actually gets booked. */
   const groupedStandard = useMemo(() => {
     if (!data) return [];
     const byCategory = new Map<string, VehicleQuote[]>();
     for (const q of data.quotes) {
-      const category =
-        CHAUFFEUR_CATEGORY_BY_SLUG[q.vehicle.slug] ?? q.vehicle.vehicleClass;
+      const category = q.vehicle.vehicleClass;
       const arr = byCategory.get(category) ?? [];
       arr.push(q);
       byCategory.set(category, arr);

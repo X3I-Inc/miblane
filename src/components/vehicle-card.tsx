@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { Briefcase, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { CHAUFFEUR_CATEGORY_BY_SLUG, CHAUFFEUR_CATEGORY_LABELS } from "@/lib/constants";
+import { CHAUFFEUR_CATEGORY_LABELS } from "@/lib/constants";
 
 export interface VehicleCardData {
   id: string;
@@ -29,9 +29,7 @@ export function VehicleCard({ vehicle }: { vehicle: VehicleCardData }) {
           className="object-cover transition-transform duration-700 group-hover:scale-105"
         />
         <Badge variant="gold" className="absolute left-4 top-4">
-          {CHAUFFEUR_CATEGORY_LABELS[
-            CHAUFFEUR_CATEGORY_BY_SLUG[vehicle.slug] ?? vehicle.vehicleClass
-          ] ?? vehicle.vehicleClass}
+          {CHAUFFEUR_CATEGORY_LABELS[vehicle.vehicleClass] ?? vehicle.vehicleClass}
         </Badge>
       </div>
       <div className="space-y-4 p-6">

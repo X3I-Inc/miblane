@@ -25,8 +25,8 @@ async function main() {
       vehicleClass: VehicleClass.SEDAN,
       description:
         "The pinnacle of executive sedans. Whisper-quiet cabin, reclining rear seats, and effortless refinement.",
-      imageUrl:
-        "https://images.unsplash.com/photo-1618843479313-40f8afb4b4d8?auto=format&fit=crop&w=1200&q=80",
+      imageUrl: "/sedan-new-1.jpg",
+      gallery: ["/sedan-new-1.jpg", "/sedan-new-2.jpg", "/sedan-new-3.jpg", "/sedan-new-4.jpg"],
       passengers: 3,
       luggage: 3,
       amenities: ["Wi-Fi", "Bottled water", "Phone chargers", "Climate control", "Leather"],
