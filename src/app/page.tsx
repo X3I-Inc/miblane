@@ -25,10 +25,9 @@ import { ServicesCarousel } from "@/components/home/services-carousel";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { env } from "@/lib/env";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
 import {
   getActiveVehicles,
-  getPopularRoutes,
   getPublishedFaqs,
   getPublishedTestimonials,
   getUpcomingEvents,
@@ -56,9 +55,8 @@ const WHY = [
 ];
 
 export default async function HomePage() {
-  const [vehicles, routes, testimonials, faqs, events] = await Promise.all([
+  const [vehicles, testimonials, faqs, events] = await Promise.all([
     getActiveVehicles().catch(() => []),
-    getPopularRoutes().catch(() => []),
     getPublishedTestimonials().catch(() => []),
     getPublishedFaqs().catch(() => []),
     getUpcomingEvents(4).catch(() => []),
@@ -129,40 +127,6 @@ export default async function HomePage() {
                 .map((v) => (
                   <VehicleCard key={v.id} vehicle={v} />
                 ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* ── Popular Routes ───────────────────────────────── */}
-      {routes.length > 0 && (
-        <section className="py-14 sm:py-20">
-          <div className="container">
-            <SectionHeading
-              center
-              eyebrow="Popular Routes"
-              title="Bay Area Favorites"
-              description="Fixed, all-inclusive pricing on our most requested transfers."
-            />
-            <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {routes.map((r) => (
-                <Link
-                  key={r.id}
-                  href="/#book"
-                  className="group flex flex-col rounded-xl border p-6 transition-all hover:border-gold hover:shadow-lg"
-                >
-                  <div className="text-sm text-muted-foreground">{r.fromLabel}</div>
-                  <div className="my-1 text-gold">↓</div>
-                  <div className="font-serif text-lg font-semibold">{r.toLabel}</div>
-                  <div className="mt-3 text-xs text-muted-foreground">
-                    ~{r.estMiles} mi · ~{r.estMinutes} min
-                  </div>
-                  <div className="mt-4 border-t pt-3 text-sm">
-                    <span className="text-muted-foreground">From </span>
-                    <span className="font-semibold">{formatCurrency(r.fromPrice)}</span>
-                  </div>
-                </Link>
-              ))}
             </div>
           </div>
         </section>
