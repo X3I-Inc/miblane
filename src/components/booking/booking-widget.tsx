@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Briefcase,
-  CalendarDays,
   Clock,
   Plane,
   Users,
@@ -13,6 +12,7 @@ import {
 } from "lucide-react";
 import { MapsProvider } from "./maps-loader";
 import { AddressAutocomplete, type PlaceValue } from "./address-autocomplete";
+import { DateField, TimeField } from "./date-time-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -89,56 +89,7 @@ function CounterBox({
   );
 }
 
-function DateTimeField({
-  label,
-  icon: Icon,
-  value,
-  onChange,
-  type,
-  min,
-}: {
-  label: string;
-  icon: typeof CalendarDays;
-  value: string;
-  onChange: (v: string) => void;
-  type: "date" | "time";
-  min?: string;
-}) {
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  // Native date/time inputs only open their picker when you click the
-  // small browser-drawn icon, not the rest of the field. showPicker()
-  // makes the whole tappable area open it, which matters most on touch.
-  const openPicker = () => {
-    try {
-      inputRef.current?.showPicker?.();
-    } catch {
-      inputRef.current?.focus();
-    }
-  };
-
-  return (
-    <label className="flex cursor-pointer items-center gap-2.5 rounded-xl bg-secondary/70 px-3.5 py-2.5">
-      <Icon className="h-4 w-4 shrink-0 text-gold" />
-      <span className="min-w-0 flex-1">
-        <span className="block text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-          {label}
-        </span>
-        <input
-          ref={inputRef}
-          type={type}
-          value={value}
-          min={min}
-          onChange={(e) => onChange(e.target.value)}
-          onClick={openPicker}
-          className="w-full bg-transparent text-sm font-semibold outline-none"
-        />
-      </span>
-    </label>
-  );
-}
-
-/** Local (not UTC) yyyy-mm-dd for a Date — matches what <input type="date"> expects. */
+/** Local (not UTC) yyyy-mm-dd for a Date — matches what the date picker expects. */
 function toDateInputValue(d: Date) {
   const tz = d.getTimezoneOffset() * 60000;
   return new Date(d.getTime() - tz).toISOString().slice(0, 10);
@@ -317,18 +268,14 @@ export function BookingWidget({
 
           {/* Pickup date / time */}
           <div className="grid grid-cols-2 gap-3">
-            <DateTimeField
+            <DateField
               label="Pickup date"
-              icon={CalendarDays}
-              type="date"
               value={pickup.date}
               min={todayStr}
               onChange={(d) => set("pickupAt", joinDT(d, pickup.time))}
             />
-            <DateTimeField
+            <TimeField
               label="Pickup time"
-              icon={Clock}
-              type="time"
               value={pickup.time}
               onChange={(t) => set("pickupAt", joinDT(pickup.date, t))}
             />
@@ -337,18 +284,14 @@ export function BookingWidget({
           {/* Return date / time */}
           {isRoundTrip && (
             <div className="grid grid-cols-2 gap-3">
-              <DateTimeField
+              <DateField
                 label="Return date"
-                icon={CalendarDays}
-                type="date"
                 value={ret.date}
                 min={pickup.date || todayStr}
                 onChange={(d) => set("returnAt", joinDT(d, ret.time))}
               />
-              <DateTimeField
+              <TimeField
                 label="Return time"
-                icon={Clock}
-                type="time"
                 value={ret.time}
                 onChange={(t) => set("returnAt", joinDT(ret.date, t))}
               />
