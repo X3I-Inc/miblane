@@ -33,6 +33,7 @@ import {
 import { paramsToDraft } from "@/lib/booking-draft";
 import {
   BOOKING_TYPE_LABELS,
+  CHAUFFEUR_CATEGORY_BY_SLUG,
   CHAUFFEUR_CATEGORY_LABELS,
   CHAUFFEUR_CATEGORY_ORDER,
   COUNTRY_CODES,
@@ -313,7 +314,8 @@ export function BookFlow() {
     if (!data) return [];
     const byCategory = new Map<string, VehicleQuote[]>();
     for (const q of data.quotes) {
-      const category = q.vehicle.vehicleClass;
+      const category =
+        CHAUFFEUR_CATEGORY_BY_SLUG[q.vehicle.slug] ?? q.vehicle.vehicleClass;
       const arr = byCategory.get(category) ?? [];
       arr.push(q);
       byCategory.set(category, arr);
