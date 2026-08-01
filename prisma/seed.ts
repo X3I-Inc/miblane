@@ -20,6 +20,25 @@ async function main() {
   // ── Vehicles ────────────────────────────────────────────────
   const vehicles = [
     {
+      slug: "premium-sedan",
+      name: "Vehicle to be announced",
+      vehicleClass: VehicleClass.SEDAN,
+      description:
+        "Book now to lock in this tier's pricing — the specific vehicle will be confirmed ahead of your ride.",
+      imageUrl: "/fleet-sedan-1.jpg",
+      gallery: ["/fleet-sedan-1.jpg"],
+      passengers: 3,
+      luggage: 3,
+      amenities: ["Wi-Fi", "Bottled water", "Phone chargers", "Climate control"],
+      hourlyRate: 105,
+      minHours: 3,
+      baseFare: 65,
+      perMile: 3.75,
+      perMinute: 0.5,
+      classMultiplier: 1.0,
+      sortOrder: 0,
+    },
+    {
       slug: "mercedes-s-class",
       name: "Mercedes-Benz S-Class",
       vehicleClass: VehicleClass.SEDAN,

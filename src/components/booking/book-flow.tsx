@@ -14,9 +14,11 @@ import {
   Loader2,
   Lock,
   MapPin,
+  Maximize2,
   Plane,
   Send,
   Users,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -98,10 +100,94 @@ const GROUP_SIZE_TIERS = [
   { label: "36 - 56", min: 36, max: 56 },
 ] as const;
 
+/** Full-screen lightbox for a gallery — opened via the expand button.
+ * Own left/right nav + Escape/backdrop to close. */
+function ImageLightbox({
+  images,
+  alt,
+  startAt,
+  onClose,
+}: {
+  images: string[];
+  alt: string;
+  startAt: number;
+  onClose: () => void;
+}) {
+  const [i, setI] = useState(startAt);
+  const n = images.length;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "ArrowLeft") setI((p) => (p - 1 + n) % n);
+      if (e.key === "ArrowRight") setI((p) => (p + 1) % n);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [n, onClose]);
+
+  return (
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-4"
+      onClick={onClose}
+    >
+      <button
+        type="button"
+        aria-label="Close"
+        onClick={onClose}
+        className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+      >
+        <X className="h-5 w-5" />
+      </button>
+      <div className="relative h-full max-h-[85vh] w-full max-w-4xl" onClick={(e) => e.stopPropagation()}>
+        <Image
+          src={images[i]}
+          alt={`${alt} — photo ${i + 1}`}
+          fill
+          sizes="90vw"
+          className="object-contain"
+        />
+        {n > 1 && (
+          <>
+            <button
+              type="button"
+              aria-label="Previous photo"
+              onClick={() => setI((p) => (p - 1 + n) % n)}
+              className="absolute left-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-foreground shadow-md hover:bg-white"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              aria-label="Next photo"
+              onClick={() => setI((p) => (p + 1) % n)}
+              className="absolute right-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-foreground shadow-md hover:bg-white"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+            <div className="absolute -bottom-8 left-1/2 flex -translate-x-1/2 gap-1.5">
+              {images.map((_, idx) => (
+                <span
+                  key={idx}
+                  className={cn(
+                    "h-1.5 rounded-full transition-all",
+                    idx === i ? "w-5 bg-white" : "w-1.5 bg-white/50",
+                  )}
+                />
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** Small swipeable/arrow-navigable photo gallery for a vehicle card —
  * exterior, interior, whatever's in the vehicle's `gallery` array. Falls
  * back to a single static image when there's nothing to page through.
- * Arrow clicks stop propagation so they don't also select the card. */
+ * Arrow/expand clicks stop propagation so they don't also select the card;
+ * the expand button opens a full-screen lightbox for a closer look. */
 function VehicleImageGallery({
   images,
   alt,
@@ -114,6 +200,7 @@ function VehicleImageGallery({
   overlay?: React.ReactNode;
 }) {
   const [i, setI] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const n = images.length;
   const go = (e: React.MouseEvent, d: number) => {
     e.stopPropagation();
@@ -136,6 +223,18 @@ function VehicleImageGallery({
           )}
         />
       ))}
+      <button
+        type="button"
+        aria-label="Expand photo"
+        onClick={(e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          setLightboxOpen(true);
+        }}
+        className="absolute right-1 top-1 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-white/90 text-foreground shadow-sm hover:bg-white"
+      >
+        <Maximize2 className="h-3 w-3" />
+      </button>
       {n > 1 && (
         <>
           <button
@@ -168,6 +267,14 @@ function VehicleImageGallery({
         </>
       )}
       {overlay}
+      {lightboxOpen && (
+        <ImageLightbox
+          images={images}
+          alt={alt}
+          startAt={i}
+          onClose={() => setLightboxOpen(false)}
+        />
+      )}
     </div>
   );
 }
@@ -345,34 +452,8 @@ export function BookFlow() {
           priceVaries: Math.min(...prices) !== Math.max(...prices),
           representativeId: rep.vehicle.id,
           memberIds: members.map((m) => m.vehicle.id),
-          comingSoon: false,
         };
       })
-      .concat(
-        // Premium Sedan has no assigned vehicle yet — still show the
-        // category as a disabled "coming soon" card rather than hiding it.
-        data.quotes.some((q) => (CHAUFFEUR_CATEGORY_BY_SLUG[q.vehicle.slug] ?? q.vehicle.vehicleClass) === "SEDAN")
-          ? []
-          : [
-              {
-                category: "SEDAN",
-                label: CHAUFFEUR_CATEGORY_LABELS.SEDAN,
-                description: "Coming soon",
-                imageUrl: "/fleet-sedan-1.jpg",
-                gallery: ["/fleet-sedan-1.jpg"],
-                passengersMin: 0,
-                passengersMax: 0,
-                luggageMin: 0,
-                luggageMax: 0,
-                fits: false,
-                price: 0,
-                priceVaries: false,
-                representativeId: "",
-                memberIds: [] as string[],
-                comingSoon: true,
-              },
-            ],
-      )
       .sort(
         (a, b) =>
           CHAUFFEUR_CATEGORY_ORDER.indexOf(a.category) -
@@ -755,30 +836,26 @@ export function BookFlow() {
                         <div className="text-xs text-muted-foreground">
                           {g.description}
                         </div>
-                        {!g.comingSoon && (
-                          <div className="mt-0.5 flex items-center gap-3 text-xs text-muted-foreground">
-                            <span className="flex items-center gap-1">
-                              <Users className="h-3 w-3" /> {passengerRange}
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Briefcase className="h-3 w-3" /> {luggageRange}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                      {!g.comingSoon && (
-                        <div className="text-right">
-                          <div className="font-serif text-xl font-semibold">
-                            {g.priceVaries && "from "}
-                            {formatCurrency(g.price)}
-                          </div>
-                          <div className="text-[11px] text-muted-foreground">
-                            all-inclusive
-                          </div>
+                        <div className="mt-0.5 flex items-center gap-3 text-xs text-muted-foreground">
+                          <span className="flex items-center gap-1">
+                            <Users className="h-3 w-3" /> {passengerRange}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Briefcase className="h-3 w-3" /> {luggageRange}
+                          </span>
                         </div>
-                      )}
+                      </div>
+                      <div className="text-right">
+                        <div className="font-serif text-xl font-semibold">
+                          {g.priceVaries && "from "}
+                          {formatCurrency(g.price)}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          all-inclusive
+                        </div>
+                      </div>
                     </div>
-                    {!g.fits && !g.comingSoon && (
+                    {!g.fits && (
                       <span className="mt-1 text-[11px] font-medium text-amber-600">
                         Below requested capacity
                       </span>
