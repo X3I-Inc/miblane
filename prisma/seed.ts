@@ -63,8 +63,8 @@ async function main() {
       vehicleClass: VehicleClass.SUV,
       description:
         "The dependable executive SUV — spacious, discreet, and ideal for airport runs with a full party.",
-      imageUrl:
-        "https://images.unsplash.com/photo-1606016159991-dfe4f2746ad5?auto=format&fit=crop&w=1200&q=80",
+      imageUrl: "/premium-suv-new-3.jpg",
+      gallery: ["/premium-suv-new-3.jpg", "/premium-suv-new-4.jpg", "/premium-suv-new-1.jpg", "/premium-suv-new-2.jpg"],
       passengers: 6,
       luggage: 7,
       amenities: ["Wi-Fi", "Bottled water", "3rd-row seating", "Climate zones"],
@@ -82,8 +82,8 @@ async function main() {
       vehicleClass: VehicleClass.SPRINTER,
       description:
         "Group luxury with room to spread out. Perfect for wine tours and corporate groups.",
-      imageUrl:
-        "https://images.unsplash.com/photo-1543465077-db45d34b88a5?auto=format&fit=crop&w=1200&q=80",
+      imageUrl: "/fleet-van.jpg",
+      gallery: ["/fleet-van.jpg"],
       passengers: 11,
       luggage: 12,
       amenities: ["Wi-Fi", "Refreshment cooler", "Reclining seats", "Ambient lighting", "USB"],
@@ -101,7 +101,8 @@ async function main() {
       vehicleClass: VehicleClass.EXECUTIVE_SPRINTER,
       description:
         "A mobile boardroom. Conference seating, power, and screens for productive roadshows.",
-      imageUrl: "/fleet-firstclass.jpg",
+      imageUrl: "/fleet-van.jpg",
+      gallery: ["/fleet-van.jpg"],
       passengers: 9,
       luggage: 9,
       amenities: ["Wi-Fi", "Conference seating", "4K display", "Power outlets", "Premium audio"],
@@ -119,7 +120,8 @@ async function main() {
       vehicleClass: VehicleClass.SUV,
       description:
         "A refined mid-size luxury SUV for couples and small groups who value comfort and discretion.",
-      imageUrl: "/fleet-suv.jpg",
+      imageUrl: "/premium-suv-new-4.jpg",
+      gallery: ["/premium-suv-new-4.jpg", "/premium-suv-new-3.jpg", "/premium-suv-new-1.jpg", "/premium-suv-new-2.jpg"],
       passengers: 4,
       luggage: 4,
       amenities: ["Wi-Fi", "Bottled water", "Leather", "Panoramic roof"],

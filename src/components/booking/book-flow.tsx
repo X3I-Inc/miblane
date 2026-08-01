@@ -345,8 +345,34 @@ export function BookFlow() {
           priceVaries: Math.min(...prices) !== Math.max(...prices),
           representativeId: rep.vehicle.id,
           memberIds: members.map((m) => m.vehicle.id),
+          comingSoon: false,
         };
       })
+      .concat(
+        // Premium Sedan has no assigned vehicle yet — still show the
+        // category as a disabled "coming soon" card rather than hiding it.
+        data.quotes.some((q) => (CHAUFFEUR_CATEGORY_BY_SLUG[q.vehicle.slug] ?? q.vehicle.vehicleClass) === "SEDAN")
+          ? []
+          : [
+              {
+                category: "SEDAN",
+                label: CHAUFFEUR_CATEGORY_LABELS.SEDAN,
+                description: "Coming soon",
+                imageUrl: "/fleet-sedan-1.jpg",
+                gallery: ["/fleet-sedan-1.jpg"],
+                passengersMin: 0,
+                passengersMax: 0,
+                luggageMin: 0,
+                luggageMax: 0,
+                fits: false,
+                price: 0,
+                priceVaries: false,
+                representativeId: "",
+                memberIds: [] as string[],
+                comingSoon: true,
+              },
+            ],
+      )
       .sort(
         (a, b) =>
           CHAUFFEUR_CATEGORY_ORDER.indexOf(a.category) -
@@ -729,26 +755,30 @@ export function BookFlow() {
                         <div className="text-xs text-muted-foreground">
                           {g.description}
                         </div>
-                        <div className="mt-0.5 flex items-center gap-3 text-xs text-muted-foreground">
-                          <span className="flex items-center gap-1">
-                            <Users className="h-3 w-3" /> {passengerRange}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <Briefcase className="h-3 w-3" /> {luggageRange}
-                          </span>
-                        </div>
+                        {!g.comingSoon && (
+                          <div className="mt-0.5 flex items-center gap-3 text-xs text-muted-foreground">
+                            <span className="flex items-center gap-1">
+                              <Users className="h-3 w-3" /> {passengerRange}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <Briefcase className="h-3 w-3" /> {luggageRange}
+                            </span>
+                          </div>
+                        )}
                       </div>
-                      <div className="text-right">
-                        <div className="font-serif text-xl font-semibold">
-                          {g.priceVaries && "from "}
-                          {formatCurrency(g.price)}
+                      {!g.comingSoon && (
+                        <div className="text-right">
+                          <div className="font-serif text-xl font-semibold">
+                            {g.priceVaries && "from "}
+                            {formatCurrency(g.price)}
+                          </div>
+                          <div className="text-[11px] text-muted-foreground">
+                            all-inclusive
+                          </div>
                         </div>
-                        <div className="text-[11px] text-muted-foreground">
-                          all-inclusive
-                        </div>
-                      </div>
+                      )}
                     </div>
-                    {!g.fits && (
+                    {!g.fits && !g.comingSoon && (
                       <span className="mt-1 text-[11px] font-medium text-amber-600">
                         Below requested capacity
                       </span>
