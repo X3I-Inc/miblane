@@ -21,12 +21,12 @@ async function main() {
   const vehicles = [
     {
       slug: "premium-sedan",
-      name: "Mercedes-Benz E-Class",
+      name: "Mercedes-Benz E-Class, BMW 530i, or similar",
       vehicleClass: VehicleClass.SEDAN,
       description:
         "A refined, understated luxury sedan for everyday executive travel and airport runs.",
-      imageUrl: "/fleet-sedan-1.jpg",
-      gallery: ["/fleet-sedan-1.jpg"],
+      imageUrl: "/premium-sedan-new-1.jpg",
+      gallery: ["/premium-sedan-new-1.jpg", "/fleet-sedan-1.jpg"],
       passengers: 3,
       luggage: 3,
       amenities: ["Wi-Fi", "Bottled water", "Phone chargers", "Climate control"],
