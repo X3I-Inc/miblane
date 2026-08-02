@@ -89,7 +89,7 @@ export function BusShowcase() {
             return (
               <div
                 key={bus.name}
-                className="relative aspect-[16/9] w-full overflow-hidden rounded-2xl sm:aspect-[21/9]"
+                className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl sm:aspect-[32/9]"
               >
                 <Image
                   src={bus.image}
