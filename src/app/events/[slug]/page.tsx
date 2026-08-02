@@ -206,7 +206,13 @@ export default async function EventDetailPage({
               <div
                 role="img"
                 aria-label={event.showcase.alt}
-                className="relative isolate flex min-h-[360px] items-end overflow-hidden rounded-3xl bg-obsidian bg-cover bg-center shadow-card sm:min-h-[440px]"
+                className={`relative isolate flex min-h-[360px] items-end overflow-hidden rounded-3xl bg-obsidian bg-cover shadow-card sm:min-h-[440px] ${
+                  event.showcase.imagePosition === "top"
+                    ? "bg-top"
+                    : event.showcase.imagePosition === "bottom"
+                      ? "bg-bottom"
+                      : "bg-center"
+                }`}
                 style={{ backgroundImage: `url(${event.showcase.image})` }}
               >
                 <div

@@ -37,6 +37,8 @@ export interface SignatureEvent {
     eyebrow: string;
     title: string;
     text: string;
+    /** Background crop anchor for the band. Defaults to center. */
+    imagePosition?: "top" | "center" | "bottom";
   };
   /** Optional photo gallery grid. */
   gallery?: {
@@ -134,6 +136,14 @@ export const SIGNATURE_EVENTS: SignatureEvent[] = [
         a: "Yes. Reserve a chauffeur by the hour for back-to-back meetings and dinners across the week.",
       },
     ],
+    heroImage: "/event-nvidia-gtc-hero.jpg",
+    gallery: {
+      title: "GTC, handled",
+      images: [
+        { src: "/event-nvidia-gtc-gallery-1.jpg", alt: "Evening keynote gathering on the NVIDIA campus at dusk" },
+        { src: "/event-nvidia-gtc-gallery-2.jpg", alt: "Executive reviewing documents in the back of a chauffeured vehicle" },
+      ],
+    },
   },
   {
     slug: "rsa-conference",
@@ -171,6 +181,14 @@ export const SIGNATURE_EVENTS: SignatureEvent[] = [
         a: "Book early — RSA week strains vehicle availability across the city. Several weeks' notice secures the best options.",
       },
     ],
+    heroImage: "/event-rsa-conference-hero.jpg",
+    gallery: {
+      title: "Around the city, on schedule",
+      images: [
+        { src: "/event-rsa-conference-gallery-1.jpg", alt: "Executive stepping into a black sedan on a downtown San Francisco street at golden hour" },
+        { src: "/event-rsa-conference-gallery-2.jpg", alt: "Black Mercedes-Benz Sprinter van driving down Market Street in San Francisco" },
+      ],
+    },
   },
   {
     slug: "jpm-healthcare",
@@ -208,6 +226,15 @@ export const SIGNATURE_EVENTS: SignatureEvent[] = [
         a: "It's the busiest week of the year around the Westin St. Francis. Our chauffeurs know the staging and drop-off points to keep you moving.",
       },
     ],
+    heroImage: "/event-jpm-healthcare-hero.jpg",
+    showcase: {
+      image: "/event-jpm-healthcare-showcase.jpg",
+      alt: "Executive arriving by private jet to a waiting black car",
+      eyebrow: "Executive arrivals",
+      title: "Wheels-up to Union Square",
+      text: "Flying in for JPM week? We track your flight and stage a car at SFO, OAK, SJC, or the FBO — then straight to your Union Square hotel, ready for the first meeting of the morning.",
+      imagePosition: "top",
+    },
   },
   {
     slug: "outside-lands",
@@ -247,6 +274,14 @@ export const SIGNATURE_EVENTS: SignatureEvent[] = [
         a: "Absolutely — from sedans and SUVs to Sprinters, we size the vehicle to your whole party.",
       },
     ],
+    heroImage: "/event-outside-lands-hero.jpg",
+    gallery: {
+      title: "Skip the lot, not the set",
+      images: [
+        { src: "/event-outside-lands-gallery-1.jpg", alt: "DJ performing to a crowd at an Outside Lands festival stage in Golden Gate Park" },
+        { src: "/event-outside-lands-gallery-2.jpg", alt: "Black Cadillac Escalade waiting by palm trees and festival lights at night" },
+      ],
+    },
   },
   {
     slug: "fleet-week",
@@ -284,6 +319,14 @@ export const SIGNATURE_EVENTS: SignatureEvent[] = [
         a: "It's one of the easiest ways to enjoy Fleet Week with kids — no parking hunt, no long walks through the crowds.",
       },
     ],
+    heroImage: "/event-fleet-week-hero.jpg",
+    gallery: {
+      title: "Best seats on the waterfront",
+      images: [
+        { src: "/event-fleet-week-gallery-1.jpg", alt: "Black Cadillac Escalade parked near the Golden Gate Bridge as jets fly overhead at dusk" },
+        { src: "/event-fleet-week-gallery-2.jpg", alt: "Black Cadillac Escalade arriving at a lively waterfront event at dusk" },
+      ],
+    },
   },
   {
     slug: "bottlerock",
