@@ -26,7 +26,7 @@ const FLEET: FleetItem[] = [
     ],
     passengers: "3",
     luggage: "3",
-    description: "Mercedes-Benz E-Class, BMW 530i, or similar.",
+    description: "Mercedes-Benz E-Class, Lexus ES, Cadillac CT6, or similar.",
   },
   {
     name: "Premium SUV",
@@ -59,7 +59,7 @@ const FLEET: FleetItem[] = [
     images: ["/fleet-van.jpg"],
     passengers: "11",
     luggage: "12",
-    description: "Mercedes-Benz Sprinter, or similar.",
+    description: "Mercedes-Benz Sprinter, Ford Transit, or similar.",
   },
 ];
 

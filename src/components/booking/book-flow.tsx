@@ -440,7 +440,7 @@ export function BookFlow() {
         return {
           category,
           label: CHAUFFEUR_CATEGORY_LABELS[category] ?? category,
-          description: members.map((m) => m.vehicle.name).join(", "),
+          description: `${members.map((m) => m.vehicle.name).join(", ")}, or similar`,
           imageUrl: rep.vehicle.imageUrl,
           gallery: rep.vehicle.gallery?.length ? rep.vehicle.gallery : [rep.vehicle.imageUrl],
           passengersMin: Math.min(...passengers),

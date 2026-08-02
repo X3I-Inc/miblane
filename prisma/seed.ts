@@ -21,7 +21,7 @@ async function main() {
   const vehicles = [
     {
       slug: "premium-sedan",
-      name: "Mercedes-Benz E-Class, BMW 530i, or similar",
+      name: "Mercedes-Benz E-Class, Lexus ES, Cadillac CT6",
       vehicleClass: VehicleClass.SEDAN,
       description:
         "A refined, understated luxury sedan for everyday executive travel and airport runs.",
@@ -45,7 +45,7 @@ async function main() {
       description:
         "The pinnacle of executive sedans. Whisper-quiet cabin, reclining rear seats, and effortless refinement.",
       imageUrl: "/sedan-new-1.jpg",
-      gallery: ["/sedan-new-1.jpg", "/sedan-new-2.jpg", "/sedan-new-3.jpg", "/sedan-new-4.jpg"],
+      gallery: ["/sedan-new-1.jpg", "/sedan-new-3.jpg", "/sedan-new-4.jpg", "/sedan-new-2.jpg"],
       passengers: 3,
       luggage: 3,
       amenities: ["Wi-Fi", "Bottled water", "Phone chargers", "Climate control", "Leather"],
@@ -83,7 +83,7 @@ async function main() {
       description:
         "The dependable executive SUV — spacious, discreet, and ideal for airport runs with a full party.",
       imageUrl: "/premium-suv-new-3.jpg",
-      gallery: ["/premium-suv-new-3.jpg", "/premium-suv-new-4.jpg", "/premium-suv-new-1.jpg", "/premium-suv-new-2.jpg"],
+      gallery: ["/premium-suv-new-3.jpg", "/premium-suv-new-2.jpg", "/premium-suv-new-4.jpg", "/premium-suv-new-1.jpg"],
       passengers: 6,
       luggage: 7,
       amenities: ["Wi-Fi", "Bottled water", "3rd-row seating", "Climate zones"],
@@ -135,12 +135,12 @@ async function main() {
     },
     {
       slug: "luxury-suv",
-      name: "Luxury SUV",
+      name: "GMC Yukon",
       vehicleClass: VehicleClass.SUV,
       description:
         "A refined mid-size luxury SUV for couples and small groups who value comfort and discretion.",
-      imageUrl: "/premium-suv-new-4.jpg",
-      gallery: ["/premium-suv-new-4.jpg", "/premium-suv-new-3.jpg", "/premium-suv-new-1.jpg", "/premium-suv-new-2.jpg"],
+      imageUrl: "/premium-suv-new-3.jpg",
+      gallery: ["/premium-suv-new-3.jpg", "/premium-suv-new-2.jpg", "/premium-suv-new-4.jpg", "/premium-suv-new-1.jpg"],
       passengers: 4,
       luggage: 4,
       amenities: ["Wi-Fi", "Bottled water", "Leather", "Panoramic roof"],
