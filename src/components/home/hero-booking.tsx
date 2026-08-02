@@ -83,7 +83,8 @@ export function HeroBooking() {
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <span className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-            <Users className="h-4 w-4 text-gold" /> 1–56 passengers
+            <Users className="h-4 w-4 text-gold" />{" "}
+            {isCharterBus ? "12–56 passengers" : "1–11 passengers"}
           </span>
           <Link
             href="/services/corporate"
