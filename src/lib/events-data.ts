@@ -366,6 +366,14 @@ export const SIGNATURE_EVENTS: SignatureEvent[] = [
         a: "Our Sprinters and vans comfortably carry the whole party, with space for everyone's gear.",
       },
     ],
+    heroImage: "/event-bottlerock-hero.jpg",
+    gallery: {
+      title: "Wine country, door to door",
+      images: [
+        { src: "/event-bottlerock-gallery-1.jpg", alt: "Black Cadillac Escalade at a festival entrance among palm trees at dusk" },
+        { src: "/event-bottlerock-gallery-2.jpg", alt: "Black Cadillac Escalade leading classic cars along a country road at dusk" },
+      ],
+    },
   },
   {
     slug: "monterey-car-week",
@@ -403,6 +411,14 @@ export const SIGNATURE_EVENTS: SignatureEvent[] = [
         a: "We coordinate transfers from SFO, SJC, and Monterey Regional, timed to your arrival.",
       },
     ],
+    heroImage: "/event-monterey-car-week-hero.jpg",
+    gallery: {
+      title: "Across the peninsula, in style",
+      images: [
+        { src: "/event-monterey-car-week-gallery-1.jpg", alt: "Black Cadillac Escalade arriving at a lively event among palm trees at dusk" },
+        { src: "/event-monterey-car-week-gallery-2.jpg", alt: "Vintage red Maserati race car driving the fairway at the Pebble Beach Concours" },
+      ],
+    },
   },
   {
     slug: "pebble-beach-concours",
@@ -440,6 +456,14 @@ export const SIGNATURE_EVENTS: SignatureEvent[] = [
         a: "Late-model luxury sedans, SUVs, and Sprinters — matched to your party and the occasion.",
       },
     ],
+    heroImage: "/event-pebble-beach-concours-hero.jpg",
+    gallery: {
+      title: "A day on the peninsula",
+      images: [
+        { src: "/event-pebble-beach-concours-gallery-1.jpg", alt: "Guests admiring classic cars on the fairway at the Pebble Beach Concours by the coast" },
+        { src: "/event-pebble-beach-concours-gallery-2.jpg", alt: "Classic and exotic cars gathered on a harborside plaza during Monterey Car Week" },
+      ],
+    },
   },
   {
     slug: "portola-festival",
