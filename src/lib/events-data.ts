@@ -503,6 +503,14 @@ export const SIGNATURE_EVENTS: SignatureEvent[] = [
         a: "From sedans to Sprinters, we size the ride to your whole party.",
       },
     ],
+    heroImage: "/event-portola-festival-hero.jpg",
+    gallery: {
+      title: "Straight to the pier",
+      images: [
+        { src: "/event-portola-festival-gallery-1.jpg", alt: "Festival-goer smiling in the crowd under stage lights at dusk" },
+        { src: "/event-portola-festival-gallery-2.jpg", alt: "View of the Golden Gate Bridge from inside a chauffeured vehicle" },
+      ],
+    },
   },
 ];
 
