@@ -18,6 +18,7 @@ import { env } from "@/lib/env";
 import {
   BOOKING_STATUS_LABELS,
   BOOKING_TYPE_LABELS,
+  getVehicleCategoryLabel,
 } from "@/lib/constants";
 import { formatCurrency, formatDateTime, toNumber } from "@/lib/utils";
 
@@ -146,7 +147,7 @@ export default async function ConfirmationPage({
                   Service
                 </div>
                 <div className="mt-1 font-medium">
-                  {BOOKING_TYPE_LABELS[booking.type]} · {booking.vehicle.name}
+                  {BOOKING_TYPE_LABELS[booking.type]} · {getVehicleCategoryLabel(booking.vehicle)}
                 </div>
               </div>
               <div>

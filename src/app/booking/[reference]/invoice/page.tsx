@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
 import { formatCurrency, formatDateTime, toNumber } from "@/lib/utils";
+import { getVehicleCategoryLabel } from "@/lib/constants";
 import { PrintButton } from "@/components/print-button";
 
 export const dynamic = "force-dynamic";
@@ -62,7 +63,7 @@ export default async function InvoicePage({
             Reservation
           </div>
           <div className="font-medium">{booking.reference}</div>
-          <div className="text-neutral-500">{booking.vehicle.name}</div>
+          <div className="text-neutral-500">{getVehicleCategoryLabel(booking.vehicle)}</div>
           <div className="text-neutral-500">{formatDateTime(booking.pickupAt)}</div>
         </div>
       </div>

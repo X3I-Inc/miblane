@@ -61,6 +61,19 @@ export const CHAUFFEUR_CATEGORY_LABELS: Record<string, string> = {
  * vehicle yet so it simply won't render until one is added. */
 export const CHAUFFEUR_CATEGORY_ORDER = ["SEDAN", "PREMIUM_SUV", "FIRST_CLASS", "SPRINTER_VAN"];
 
+/** Customer-facing tier label for a booked vehicle (Premium Sedan, First
+ * Class, Mini Bus, ...) rather than the specific car dispatched — the
+ * customer booked a tier, and which real vehicle fills it can change.
+ * Used everywhere a booking's vehicle is shown back to a customer or
+ * admin: confirmation page, invoice, and every transactional email. */
+export function getVehicleCategoryLabel(vehicle: { slug: string; vehicleClass: string }): string {
+  if (vehicle.vehicleClass in BUS_CLASS_LABELS) {
+    return BUS_CLASS_LABELS[vehicle.vehicleClass as keyof typeof BUS_CLASS_LABELS];
+  }
+  const category = CHAUFFEUR_CATEGORY_BY_SLUG[vehicle.slug] ?? vehicle.vehicleClass;
+  return CHAUFFEUR_CATEGORY_LABELS[category] ?? vehicle.vehicleClass;
+}
+
 export const SERVICE_AREA_BOUNDS = {
   // Loose bounding box covering the greater Bay Area
   north: 38.6, // Napa/Sonoma

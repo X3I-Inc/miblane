@@ -3,6 +3,7 @@ import { prisma } from "./prisma";
 import { generateQuote } from "./quote";
 import { generateReference, round2, toNumber } from "./utils";
 import { sendEmail } from "./email/send";
+import { getVehicleCategoryLabel } from "./constants";
 import type { EmailBooking } from "./email/templates";
 import type { CreateBookingInput } from "./validation";
 import type { Booking, Vehicle } from "@prisma/client";
@@ -20,7 +21,7 @@ export function toEmailBooking(
     pickupAddress: b.pickupAddress,
     dropoffAddress: b.dropoffAddress,
     pickupAt: b.pickupAt,
-    vehicleName: b.vehicle?.name ?? "Luxury vehicle",
+    vehicleName: b.vehicle ? getVehicleCategoryLabel(b.vehicle) : "Luxury vehicle",
     passengers: b.passengers,
     total: toNumber(b.total),
     amountPaid: toNumber(b.amountPaid),
