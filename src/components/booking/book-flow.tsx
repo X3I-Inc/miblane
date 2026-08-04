@@ -436,7 +436,6 @@ export function BookFlow() {
         );
         const passengers = members.map((m) => m.vehicle.passengers);
         const luggage = members.map((m) => m.vehicle.luggage);
-        const prices = members.map((m) => m.breakdown.total);
         return {
           category,
           label: CHAUFFEUR_CATEGORY_LABELS[category] ?? category,
@@ -449,7 +448,6 @@ export function BookFlow() {
           luggageMax: Math.max(...luggage),
           fits: fitting.length > 0,
           price: rep.breakdown.total,
-          priceVaries: Math.min(...prices) !== Math.max(...prices),
           representativeId: rep.vehicle.id,
           memberIds: members.map((m) => m.vehicle.id),
         };
@@ -847,7 +845,6 @@ export function BookFlow() {
                       </div>
                       <div className="text-right">
                         <div className="font-serif text-xl font-semibold">
-                          {g.priceVaries && "from "}
                           {formatCurrency(g.price)}
                         </div>
                         <div className="text-[11px] text-muted-foreground">
