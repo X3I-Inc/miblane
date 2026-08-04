@@ -8,6 +8,11 @@ import type { EmailBooking } from "./email/templates";
 import type { CreateBookingInput } from "./validation";
 import type { Booking, Vehicle } from "@prisma/client";
 
+/** Thrown for expected, client-fixable booking problems (e.g. capacity) —
+ * distinct from unexpected server errors so API routes can return 400
+ * instead of 500. */
+export class BookingValidationError extends Error {}
+
 export function toEmailBooking(
   b: Booking & { vehicle?: Vehicle | null },
 ): EmailBooking {
@@ -50,6 +55,20 @@ export async function createPendingBooking(input: CreateBookingInput) {
     eventId: input.eventId,
     gratuityPct: input.gratuityPct,
   });
+
+  // The /book UI already disables over-capacity vehicles, but that's
+  // cosmetic — this endpoint can be hit directly, so capacity has to be
+  // enforced here too, not just trusted from the client.
+  if (input.passengers > quote.vehicle.passengers) {
+    throw new BookingValidationError(
+      `This vehicle seats up to ${quote.vehicle.passengers} passengers — please choose a larger vehicle.`,
+    );
+  }
+  if (input.luggage > quote.vehicle.luggage) {
+    throw new BookingValidationError(
+      `This vehicle holds up to ${quote.vehicle.luggage} bags — please choose a larger vehicle.`,
+    );
+  }
 
   const { breakdown } = quote;
   const chargeNow =
