@@ -231,7 +231,7 @@ function VehicleImageGallery({
           e.preventDefault();
           setLightboxOpen(true);
         }}
-        className="absolute right-1 top-1 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-white/90 text-foreground shadow-sm hover:bg-white"
+        className="absolute right-1 top-1 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-foreground shadow-sm hover:bg-white"
       >
         <Maximize2 className="h-3 w-3" />
       </button>
@@ -241,7 +241,7 @@ function VehicleImageGallery({
             type="button"
             aria-label="Previous photo"
             onClick={(e) => go(e, -1)}
-            className="absolute left-1 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-foreground shadow-sm hover:bg-white"
+            className="absolute left-1 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-foreground shadow-sm hover:bg-white"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
           </button>
@@ -249,7 +249,7 @@ function VehicleImageGallery({
             type="button"
             aria-label="Next photo"
             onClick={(e) => go(e, 1)}
-            className="absolute right-1 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-foreground shadow-sm hover:bg-white"
+            className="absolute right-1 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-foreground shadow-sm hover:bg-white"
           >
             <ChevronRight className="h-3.5 w-3.5" />
           </button>

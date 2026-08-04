@@ -68,6 +68,37 @@ function FieldShell({
   wrapRef: React.RefObject<HTMLDivElement | null>;
   children: React.ReactNode;
 }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [shift, setShift] = useState(0);
+
+  // The panel is left-anchored to the trigger by default, which overflows
+  // the viewport on narrow phones when the trigger sits near the right
+  // edge (or the panel itself is wider than the remaining space on the
+  // left). Nudge it back on-screen with a translateX after it renders.
+  useEffect(() => {
+    if (!open) {
+      setShift(0);
+      return;
+    }
+    const raf = requestAnimationFrame(() => {
+      const wrap = wrapRef.current;
+      const panel = panelRef.current;
+      if (!wrap || !panel) return;
+      const margin = 8;
+      const wrapLeft = wrap.getBoundingClientRect().left;
+      const panelWidth = panel.offsetWidth;
+      let next = 0;
+      if (wrapLeft + panelWidth > window.innerWidth - margin) {
+        next = window.innerWidth - margin - (wrapLeft + panelWidth);
+      }
+      if (wrapLeft + next < margin) {
+        next = margin - wrapLeft;
+      }
+      setShift(next);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [open, wrapRef]);
+
   return (
     <div ref={wrapRef} className="relative">
       <button
@@ -89,7 +120,11 @@ function FieldShell({
         </span>
       </button>
       {open && (
-        <div className="absolute left-0 top-[calc(100%+6px)] z-30 rounded-xl border bg-card p-3 shadow-xl">
+        <div
+          ref={panelRef}
+          style={shift ? { transform: `translateX(${shift}px)` } : undefined}
+          className="absolute left-0 top-[calc(100%+6px)] z-30 rounded-xl border bg-card p-3 shadow-xl"
+        >
           {children}
         </div>
       )}

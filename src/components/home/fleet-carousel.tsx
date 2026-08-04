@@ -85,7 +85,7 @@ function CardGallery({ images, alt }: { images: string[]; alt: string }) {
   const go = (d: number) => setI((p) => (p + d + n) % n);
 
   const navBtn =
-    "absolute top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-foreground shadow-md backdrop-blur transition hover:bg-white hover:text-gold";
+    "absolute top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-foreground shadow-md backdrop-blur transition hover:bg-white hover:text-gold";
 
   return (
     <div

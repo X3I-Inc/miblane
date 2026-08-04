@@ -63,7 +63,7 @@ export function HeroBooking() {
               onClick={() => setCategory(p.category)}
               aria-pressed={p.category === category}
               className={cn(
-                "flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors",
+                "flex items-center gap-1.5 rounded-full px-3.5 py-2.5 text-[13px] font-semibold transition-colors",
                 p.category === category
                   ? "bg-lavender text-foreground"
                   : "text-muted-foreground hover:bg-accent",

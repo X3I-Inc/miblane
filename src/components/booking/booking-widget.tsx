@@ -198,7 +198,7 @@ export function BookingWidget({
                     onTypeChange?.(t.value);
                   }}
                   className={cn(
-                    "relative -mb-px pb-2.5 text-[13px] font-semibold transition-colors",
+                    "relative -mb-px pb-2.5 pt-2 text-[13px] font-semibold transition-colors",
                     active ? "text-gold" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
@@ -258,7 +258,7 @@ export function BookingWidget({
               <button
                 type="button"
                 onClick={swap}
-                className="absolute -right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border bg-card text-foreground shadow-md hover:text-gold"
+                className="absolute -right-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border bg-card text-foreground shadow-md hover:text-gold"
                 aria-label="Swap pickup and drop-off"
               >
                 <ArrowUpDown className="h-4 w-4" />
