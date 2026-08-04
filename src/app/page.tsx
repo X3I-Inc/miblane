@@ -19,7 +19,6 @@ import { Footer } from "@/components/site/footer";
 import { HeroBooking } from "@/components/home/hero-booking";
 import { SectionHeading } from "@/components/home/section-heading";
 import { FaqAccordion } from "@/components/home/faq-accordion";
-import { VehicleCard } from "@/components/vehicle-card";
 import { FleetCarousel } from "@/components/home/fleet-carousel";
 import { BusShowcase } from "@/components/home/bus-showcase";
 import { ServiceCategoryProvider } from "@/components/home/service-category-context";
@@ -29,23 +28,12 @@ import { Badge } from "@/components/ui/badge";
 import { env } from "@/lib/env";
 import { formatDate } from "@/lib/utils";
 import {
-  getActiveVehicles,
   getPublishedFaqs,
   getPublishedTestimonials,
   getUpcomingEvents,
 } from "@/lib/queries";
 
 export const revalidate = 300;
-
-/** One representative vehicle per standard class (buses excluded), same
- * 4-class grouping used on /book and the fleet carousel: Sedan, SUV,
- * Sprinter, First Class. */
-const FEATURED_FLEET_SLUGS = [
-  "mercedes-s-class",
-  "cadillac-escalade",
-  "mercedes-sprinter",
-  "executive-sprinter",
-];
 
 const WHY = [
   { icon: ShieldCheck, title: "Licensed & Insured", desc: "Fully TCP-licensed, commercially insured, and background-checked chauffeurs." },
@@ -57,8 +45,7 @@ const WHY = [
 ];
 
 export default async function HomePage() {
-  const [vehicles, testimonials, faqs, events] = await Promise.all([
-    getActiveVehicles().catch(() => []),
+  const [testimonials, faqs, events] = await Promise.all([
     getPublishedTestimonials().catch(() => []),
     getPublishedFaqs().catch(() => []),
     getUpcomingEvents(4).catch(() => []),
@@ -114,28 +101,6 @@ export default async function HomePage() {
 
       {/* ── Our Services carousel ────────────────────────── */}
       <ServicesCarousel />
-
-      {/* ── Fleet Showcase ───────────────────────────────── */}
-      {vehicles.length > 0 && (
-        <section className="bg-secondary/40 py-14 sm:py-20">
-          <div className="container">
-            <div className="flex flex-wrap items-end justify-between gap-6">
-              <SectionHeading
-                eyebrow="The Fleet"
-                title="A Fleet Worthy of the Occasion"
-                description="Meticulously maintained, late-model luxury vehicles for every group size and every arrival."
-              />
-            </div>
-            <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {FEATURED_FLEET_SLUGS.map((slug) => vehicles.find((v) => v.slug === slug))
-                .filter((v): v is (typeof vehicles)[number] => !!v)
-                .map((v) => (
-                  <VehicleCard key={v.id} vehicle={v} />
-                ))}
-            </div>
-          </div>
-        </section>
-      )}
 
       {/* ── Upcoming Events ──────────────────────────────── */}
       {events.length > 0 && (
