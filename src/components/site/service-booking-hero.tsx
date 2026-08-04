@@ -31,8 +31,8 @@ export function ServiceBookingHero({
   headline,
   serviceTitle,
   defaultType = "ONE_WAY",
-  breadcrumbHref = "/services",
-  breadcrumbLabel = "Services",
+  breadcrumbHref = "/",
+  breadcrumbLabel = "Home",
 }: {
   image?: string;
   video?: string;

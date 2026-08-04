@@ -213,14 +213,6 @@ export const BOOKING_STATUS_LABELS: Record<string, string> = {
   REFUNDED: "Refunded",
 };
 
-export const NAV_LINKS = [
-  { label: "Home", href: "/" },
-  { label: "Services", href: "/services" },
-  { label: "Events", href: "/events" },
-  { label: "About", href: "/about" },
-  { label: "Contact", href: "/contact" },
-] as const;
-
 export function isAirportPlace(value: string): AirportCode | null {
   const upper = value.toUpperCase();
   for (const a of AIRPORTS) {

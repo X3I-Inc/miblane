@@ -4,6 +4,7 @@ import { useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { SIGNATURE_EVENTS } from "@/lib/events-data";
 
 interface ServiceItem {
   title: string;
@@ -29,7 +30,7 @@ const SERVICES: ServiceItem[] = [
     title: "Events & Nights Out",
     image: "/service-events.jpg",
     description: "Concerts, games, and galas — arrive together, in style.",
-    href: "/events",
+    href: SIGNATURE_EVENTS[0] ? `/events/${SIGNATURE_EVENTS[0].slug}` : "/contact",
   },
   {
     title: "Wine Country Tours",

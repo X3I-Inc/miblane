@@ -112,9 +112,6 @@ export default async function HomePage() {
                 title="We'll Get You There in Style"
                 description="Dedicated event transportation for the region's biggest moments."
               />
-              <Button asChild variant="outline">
-                <Link href="/events">All Events</Link>
-              </Button>
             </div>
             <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {events.map((e) => (

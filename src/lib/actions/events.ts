@@ -48,7 +48,7 @@ export async function createEvent(formData: FormData) {
     data: { userId: session.sub, action: "event.create", entity: "Event", metadata: { name: data.name } },
   });
   revalidatePath("/admin/events");
-  revalidatePath("/events");
+  revalidatePath("/");
 }
 
 export async function updateEvent(id: string, formData: FormData) {
@@ -64,26 +64,26 @@ export async function updateEvent(id: string, formData: FormData) {
     },
   });
   revalidatePath("/admin/events");
-  revalidatePath("/events");
+  revalidatePath("/");
 }
 
 export async function deleteEvent(id: string) {
   await guard();
   await prisma.event.delete({ where: { id } });
   revalidatePath("/admin/events");
-  revalidatePath("/events");
+  revalidatePath("/");
 }
 
 export async function toggleEventHighlight(id: string, value: boolean) {
   await guard();
   await prisma.event.update({ where: { id }, data: { isHighlighted: value } });
   revalidatePath("/admin/events");
-  revalidatePath("/events");
+  revalidatePath("/");
 }
 
 export async function setEventStatus(id: string, status: "DRAFT" | "PUBLISHED" | "ARCHIVED") {
   await guard();
   await prisma.event.update({ where: { id }, data: { status } });
   revalidatePath("/admin/events");
-  revalidatePath("/events");
+  revalidatePath("/");
 }

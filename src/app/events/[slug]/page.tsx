@@ -86,8 +86,6 @@ export default async function EventDetailPage({
           eyebrow={`${event.category} · ${event.city}`}
           headline={event.name}
           serviceTitle={event.name}
-          breadcrumbHref="/events"
-          breadcrumbLabel="Events"
           defaultType="ONE_WAY"
         />
 

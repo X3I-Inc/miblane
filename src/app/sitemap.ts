@@ -1,11 +1,12 @@
 import type { MetadataRoute } from "next";
 import { env } from "@/lib/env";
 import { SERVICES } from "@/lib/services-content";
+import { SIGNATURE_EVENTS } from "@/lib/events-data";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const base = env.appUrl;
   const now = new Date();
-  const staticRoutes = ["", "/services", "/events", "/about", "/contact"];
+  const staticRoutes = ["", "/about", "/contact"];
   return [
     ...staticRoutes.map((r) => ({
       url: `${base}${r}`,
@@ -15,6 +16,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     })),
     ...SERVICES.map((s) => ({
       url: `${base}/services/${s.slug}`,
+      lastModified: now,
+      changeFrequency: "monthly" as const,
+      priority: 0.7,
+    })),
+    ...SIGNATURE_EVENTS.map((e) => ({
+      url: `${base}/events/${e.slug}`,
       lastModified: now,
       changeFrequency: "monthly" as const,
       priority: 0.7,

@@ -2,7 +2,10 @@ import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
 import { Logo } from "./logo";
 import { AIRPORTS, SERVICE_CITIES } from "@/lib/constants";
+import { SIGNATURE_EVENTS } from "@/lib/events-data";
 import { env } from "@/lib/env";
+
+const firstEventHref = SIGNATURE_EVENTS[0] ? `/events/${SIGNATURE_EVENTS[0].slug}` : "/contact";
 
 export function Footer({
   phone,
@@ -40,7 +43,7 @@ export function Footer({
           <ul className="space-y-2 text-sm">
             <li><Link href="/services/airport-transfers" className="hover:text-gold">Airport Transfers</Link></li>
             <li><Link href="/services/corporate-travel" className="hover:text-gold">Corporate Travel</Link></li>
-            <li><Link href="/events" className="hover:text-gold">Events Transportation</Link></li>
+            <li><Link href={firstEventHref} className="hover:text-gold">Events Transportation</Link></li>
             <li><Link href="/services/special-tours" className="hover:text-gold">Napa & Sonoma Wine Tours</Link></li>
             <li><Link href="/services/chauffeur-services" className="hover:text-gold">Hourly Chauffeur</Link></li>
           </ul>
@@ -58,7 +61,7 @@ export function Footer({
           <h4 className="mb-3 mt-6 text-xs uppercase tracking-luxe text-white">Company</h4>
           <ul className="space-y-2 text-sm">
             <li><Link href="/about" className="hover:text-gold">About</Link></li>
-            <li><Link href="/events" className="hover:text-gold">Bay Area Events</Link></li>
+            <li><Link href={firstEventHref} className="hover:text-gold">Bay Area Events</Link></li>
             <li><Link href="/contact" className="hover:text-gold">Contact</Link></li>
             <li><Link href="/admin/login" className="hover:text-gold">Admin</Link></li>
           </ul>

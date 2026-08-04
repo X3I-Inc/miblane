@@ -88,6 +88,16 @@
     --gold-foreground: 0 0% 10%;
   }
 
+  /* ...but a white bg-card (e.g. the booking widget) dropped onto a dark
+     hero is its own light-theme island — without this it inherits the
+     white --gold above and renders white-on-white (e.g. the active
+     One-way/Roundtrip/Hourly tab on service/event pages). */
+  .bg-obsidian .bg-card,
+  .gradient-obsidian .bg-card {
+    --gold: 243 75% 58%;
+    --gold-foreground: 0 0% 100%;
+  }
+
   * {
     @apply border-border;
   }

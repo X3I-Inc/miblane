@@ -10,14 +10,13 @@ import { cn } from "@/lib/utils";
 
 interface NavItem {
   label: string;
-  href: string;
+  href?: string;
   children?: { label: string; href: string }[];
 }
 
 const NAV: NavItem[] = [
   {
     label: "Our services",
-    href: "/services",
     children: [
       { label: "Airport Transfers", href: "/services/airport-transfers" },
       { label: "Corporate Travel", href: "/services/corporate-travel" },
@@ -31,7 +30,6 @@ const NAV: NavItem[] = [
   },
   {
     label: "Events",
-    href: "/events",
     children: SIGNATURE_EVENTS.map((e) => ({
       label: e.name,
       href: `/events/${e.slug}`,
@@ -43,6 +41,7 @@ const NAV: NavItem[] = [
 
 export function Navbar({ phone }: { phone: string }) {
   const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState<string | null>(null);
 
   return (
     <header className="sticky top-0 z-50 border-b border-border/70 bg-background/90 backdrop-blur">
@@ -52,16 +51,16 @@ export function Navbar({ phone }: { phone: string }) {
         <nav className="hidden items-center gap-7 lg:flex">
           {NAV.map((item) =>
             item.children ? (
-              <div key={item.href} className="group relative">
-                <Link
-                  href={item.href}
+              <div key={item.label} className="group relative">
+                <button
+                  type="button"
                   className="flex items-center gap-1 text-sm font-semibold text-foreground/80 transition-colors hover:text-gold"
                 >
                   {item.label}
                   <ChevronDown className="h-4 w-4 transition-transform group-hover:rotate-180" />
-                </Link>
+                </button>
                 <div className="invisible absolute left-0 top-full w-72 translate-y-1 pt-3 opacity-0 transition-all group-hover:visible group-hover:translate-y-0 group-hover:opacity-100">
-                  <div className="overflow-hidden rounded-xl border bg-card p-1.5 shadow-card">
+                  <div className="max-h-[70vh] overflow-y-auto rounded-xl border bg-card p-1.5 shadow-card">
                     {item.children.map((c) => (
                       <Link
                         key={c.href}
@@ -77,7 +76,7 @@ export function Navbar({ phone }: { phone: string }) {
             ) : (
               <Link
                 key={item.href}
-                href={item.href}
+                href={item.href!}
                 className="text-sm font-semibold text-foreground/80 transition-colors hover:text-gold"
               >
                 {item.label}
@@ -101,7 +100,10 @@ export function Navbar({ phone }: { phone: string }) {
 
         <button
           className="-m-2.5 p-2.5 text-foreground lg:hidden"
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => {
+            setOpen((o) => !o);
+            setExpanded(null);
+          }}
           aria-label="Toggle menu"
         >
           {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
@@ -109,33 +111,51 @@ export function Navbar({ phone }: { phone: string }) {
       </div>
 
       {open && (
-        <div className="border-t bg-card lg:hidden">
+        <div className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t bg-card lg:hidden">
           <nav className="container flex flex-col gap-1 py-4">
-            {NAV.map((item) => (
-              <div key={item.href}>
+            {NAV.map((item) =>
+              item.children ? (
+                <div key={item.label}>
+                  <button
+                    type="button"
+                    onClick={() => setExpanded((e) => (e === item.label ? null : item.label))}
+                    aria-expanded={expanded === item.label}
+                    className="flex w-full items-center justify-between rounded-md px-3 py-3 text-sm font-semibold hover:bg-accent"
+                  >
+                    {item.label}
+                    <ChevronDown
+                      className={cn(
+                        "h-4 w-4 transition-transform",
+                        expanded === item.label && "rotate-180",
+                      )}
+                    />
+                  </button>
+                  {expanded === item.label && (
+                    <div className="ml-3 border-l pl-3">
+                      {item.children.map((c) => (
+                        <Link
+                          key={c.href}
+                          href={c.href}
+                          onClick={() => setOpen(false)}
+                          className="block rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-accent"
+                        >
+                          {c.label}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
                 <Link
-                  href={item.href}
+                  key={item.href}
+                  href={item.href!}
                   onClick={() => setOpen(false)}
                   className="block rounded-md px-3 py-3 text-sm font-semibold hover:bg-accent"
                 >
                   {item.label}
                 </Link>
-                {item.children && (
-                  <div className="ml-3 border-l pl-3">
-                    {item.children.map((c) => (
-                      <Link
-                        key={c.href}
-                        href={c.href}
-                        onClick={() => setOpen(false)}
-                        className="block rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-accent"
-                      >
-                        {c.label}
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
+              ),
+            )}
             <Button asChild className="mt-2 rounded-full">
               <Link href="/#book" onClick={() => setOpen(false)}>
                 Book Now
