@@ -87,7 +87,7 @@ export function HeroBooking() {
             {isCharterBus ? "12–56 passengers" : "1–11 passengers"}
           </span>
           <Link
-            href="/services/corporate"
+            href="/services/corporate-travel"
             className="flex items-center gap-1 text-sm font-semibold text-gold hover:underline"
           >
             For business <ArrowUpRight className="h-3.5 w-3.5" />
