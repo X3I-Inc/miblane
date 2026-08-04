@@ -38,10 +38,10 @@ export function Footer({
           <h4 className="mb-4 text-xs uppercase tracking-luxe text-white">Services</h4>
           <ul className="space-y-2 text-sm">
             <li><Link href="/services/airport-transfers" className="hover:text-gold">Airport Transfers</Link></li>
-            <li><Link href="/services/corporate" className="hover:text-gold">Corporate Travel</Link></li>
-            <li><Link href="/services/events" className="hover:text-gold">Events Transportation</Link></li>
-            <li><Link href="/services/wine-tours" className="hover:text-gold">Napa & Sonoma Wine Tours</Link></li>
-            <li><Link href="/services/hourly" className="hover:text-gold">Hourly Chauffeur</Link></li>
+            <li><Link href="/services/corporate-travel" className="hover:text-gold">Corporate Travel</Link></li>
+            <li><Link href="/events" className="hover:text-gold">Events Transportation</Link></li>
+            <li><Link href="/services/special-tours" className="hover:text-gold">Napa & Sonoma Wine Tours</Link></li>
+            <li><Link href="/services/chauffeur-services" className="hover:text-gold">Hourly Chauffeur</Link></li>
           </ul>
         </div>
 
