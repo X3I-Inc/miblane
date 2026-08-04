@@ -49,6 +49,7 @@ const FLEET: FleetItem[] = [
       "/sedan-new-1.jpg",
       "/sedan-new-3.jpg",
       "/first-class-2.jpg",
+      "/first-class-3.jpg",
     ],
     passengers: "3-6",
     luggage: "3-6",
@@ -56,10 +57,23 @@ const FLEET: FleetItem[] = [
   },
   {
     name: "Sprinter van",
-    images: ["/fleet-van.jpg"],
+    images: ["/sprinter-van-main.jpg", "/fleet-van.jpg"],
     passengers: "11",
     luggage: "12",
     description: "Mercedes-Benz Sprinter, Ford Transit, or similar.",
+  },
+  {
+    name: "Charter bus",
+    images: [
+      "/buses/charter-main.jpg",
+      "/buses/mini.jpg",
+      "/buses/mid.jpg",
+      "/buses/large.jpg",
+      "/buses/full-size.jpg",
+    ],
+    passengers: "12-56",
+    luggage: "20+",
+    description: "Executive minibus, mid-size & full-size motor coaches, or similar.",
   },
 ];
 

@@ -28,28 +28,28 @@ const BUSES: BusItem[] = [
   {
     name: "Mini Bus",
     passengers: 12,
-    image: "/buses/mini.avif",
+    image: "/buses/mini.jpg",
     description:
       "Ideal for short trips or smaller groups — a smart, efficient choice without sacrificing comfort.",
   },
   {
     name: "Mid-Size Bus",
     passengers: 28,
-    image: "/buses/mid.avif",
+    image: "/buses/mid.jpg",
     description:
       "A perfect blend of space and practicality — great for mid-size teams, tours, or executive outings.",
   },
   {
     name: "Large Bus",
     passengers: 35,
-    image: "/buses/large.avif",
+    image: "/buses/large.jpg",
     description:
       "Designed for bigger groups who value comfort — more room, more ease, same first-class feel.",
   },
   {
     name: "Full-Size Bus",
     passengers: 56,
-    image: "/buses/full-size.avif",
+    image: "/buses/full-size.jpg",
     description:
       "Our top-tier solution for large-scale travel — ultimate space, comfort, and onboard amenities.",
   },
