@@ -137,11 +137,15 @@ function CardGallery({ images, alt }: { images: string[]; alt: string }) {
                 type="button"
                 aria-label={`Go to photo ${idx + 1}`}
                 onClick={() => setI(idx)}
-                className={cn(
-                  "h-1.5 rounded-full transition-all",
-                  idx === i ? "w-5 bg-white" : "w-1.5 bg-white/60 hover:bg-white/90",
-                )}
-              />
+                className="-m-2.5 p-2.5"
+              >
+                <span
+                  className={cn(
+                    "block h-1.5 rounded-full transition-all",
+                    idx === i ? "w-5 bg-white" : "w-1.5 bg-white/60 hover:bg-white/90",
+                  )}
+                />
+              </button>
             ))}
           </div>
         </>

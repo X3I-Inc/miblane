@@ -70,7 +70,7 @@ function CounterBox({
         <button
           type="button"
           onClick={() => onChange(Math.max(min, value - 1))}
-          className="flex h-6 w-6 items-center justify-center rounded-full bg-background text-base text-muted-foreground shadow-sm hover:text-foreground"
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-background text-base text-muted-foreground shadow-sm hover:text-foreground"
           aria-label={`Decrease ${label}`}
         >
           −
@@ -79,7 +79,7 @@ function CounterBox({
         <button
           type="button"
           onClick={() => onChange(Math.min(max, value + 1))}
-          className="flex h-6 w-6 items-center justify-center rounded-full bg-background text-base text-muted-foreground shadow-sm hover:text-foreground"
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-background text-base text-muted-foreground shadow-sm hover:text-foreground"
           aria-label={`Increase ${label}`}
         >
           +

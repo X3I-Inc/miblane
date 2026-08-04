@@ -100,7 +100,7 @@ export function Navbar({ phone }: { phone: string }) {
         </div>
 
         <button
-          className="text-foreground lg:hidden"
+          className="-m-2.5 p-2.5 text-foreground lg:hidden"
           onClick={() => setOpen((o) => !o)}
           aria-label="Toggle menu"
         >
