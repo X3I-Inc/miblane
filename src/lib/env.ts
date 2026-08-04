@@ -19,6 +19,9 @@ export const env = {
   companyPhone: process.env.NEXT_PUBLIC_COMPANY_PHONE || "+1 (650) 580-5650",
   companyEmail:
     process.env.NEXT_PUBLIC_COMPANY_EMAIL || "Booking@miblane.com",
+  companyAddress:
+    process.env.NEXT_PUBLIC_COMPANY_ADDRESS ||
+    "One Sansome Street, San Francisco, CA 94104",
 
   get databaseUrl() {
     return required("DATABASE_URL");

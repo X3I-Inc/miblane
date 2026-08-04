@@ -59,6 +59,7 @@ function shell(title: string, body: string): string {
     <div style="padding:24px 32px;background:#0f0f0f;color:#8a8a8a;font-size:12px;line-height:1.6;">
       <div style="color:#fff;letter-spacing:3px;margin-bottom:8px;">MiB LANE</div>
       ${env.companyPhone} · <a href="mailto:${env.companyEmail}" style="color:${GOLD};text-decoration:none;">${env.companyEmail}</a><br/>
+      ${env.companyAddress}<br/>
       Serving SFO · OAK · SJC and the greater Bay Area.<br/>
       <span style="color:#5a5a5a;">© ${new Date().getFullYear()} MiB Lane. All rights reserved.</span>
     </div>

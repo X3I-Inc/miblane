@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
 import { Logo } from "./logo";
 import { AIRPORTS, SERVICE_CITIES } from "@/lib/constants";
+import { env } from "@/lib/env";
 
 export function Footer({
   phone,
@@ -29,7 +30,7 @@ export function Footer({
               <Mail className="h-4 w-4 text-gold" /> {email}
             </a>
             <p className="flex items-center gap-2">
-              <MapPin className="h-4 w-4 text-gold" /> San Francisco Bay Area, CA
+              <MapPin className="h-4 w-4 text-gold" /> {env.companyAddress}
             </p>
           </div>
         </div>

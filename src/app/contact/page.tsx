@@ -44,6 +44,13 @@ export default function ContactPage() {
             <div className="flex gap-4">
               <MapPin className="h-5 w-5 text-gold" />
               <div>
+                <div className="text-sm text-muted-foreground">Office</div>
+                <div className="text-lg font-medium">{env.companyAddress}</div>
+              </div>
+            </div>
+            <div className="flex gap-4">
+              <MapPin className="h-5 w-5 text-gold" />
+              <div>
                 <div className="text-sm text-muted-foreground">Service Area</div>
                 <div className="text-lg font-medium">San Francisco Bay Area</div>
                 <div className="text-sm text-muted-foreground">
