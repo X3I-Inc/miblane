@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { jwtVerify } from "jose";
+import { rateLimit, getClientIp } from "@/lib/rate-limit";
 
 const COOKIE_NAME = "miblane_admin";
 
@@ -30,9 +31,22 @@ export async function middleware(req: NextRequest) {
     }
   }
 
+  // Booking confirmation/invoice pages are looked up by a 6-character
+  // reference with no other auth — rate-limit lookups per IP so the
+  // ~1B-combination space can't be scanned to harvest real bookings'
+  // customer info. Generous enough for a customer refreshing their own
+  // confirmation repeatedly.
+  if (pathname.startsWith("/booking/")) {
+    const ip = getClientIp(req.headers);
+    const rl = rateLimit(`booking-lookup:${ip}`, 30, 60_000);
+    if (!rl.success) {
+      return new NextResponse("Too many requests. Please slow down.", { status: 429 });
+    }
+  }
+
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/admin/:path*"],
+  matcher: ["/admin/:path*", "/booking/:path*"],
 };

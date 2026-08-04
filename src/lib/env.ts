@@ -1,3 +1,5 @@
+import "server-only";
+
 /**
  * Centralized environment access with lazy validation.
  * Server-only secrets are read here; public values use NEXT_PUBLIC_.
