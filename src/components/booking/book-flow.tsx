@@ -893,47 +893,46 @@ export function BookFlow() {
 
               {selected ? (
                 <>
-                  <div className="mt-4 space-y-1.5 text-sm">
-                    {selected.breakdown.lineItems.map((li) => (
-                      <div key={li.key} className="flex justify-between">
-                        <span className="text-muted-foreground">
-                          {li.label}
-                          {li.meta && (
-                            <span className="ml-1 text-xs opacity-70">({li.meta})</span>
-                          )}
-                        </span>
-                        <span>{formatCurrency(li.amount)}</span>
+                  {isBusQuote ? (
+                    <p className="mt-4 text-sm text-muted-foreground">
+                      Submit your trip details and our team will follow up
+                      with a custom quote based on route, timing, and group
+                      size — no pricing or payment required to request one.
+                    </p>
+                  ) : (
+                    <div className="mt-4 space-y-1.5 text-sm">
+                      {selected.breakdown.lineItems.map((li) => (
+                        <div key={li.key} className="flex justify-between">
+                          <span className="text-muted-foreground">
+                            {li.label}
+                            {li.meta && (
+                              <span className="ml-1 text-xs opacity-70">({li.meta})</span>
+                            )}
+                          </span>
+                          <span>{formatCurrency(li.amount)}</span>
+                        </div>
+                      ))}
+                      <div className="flex justify-between border-t pt-2">
+                        <span className="text-muted-foreground">Subtotal</span>
+                        <span>{formatCurrency(selected.breakdown.subtotal)}</span>
                       </div>
-                    ))}
-                    <div className="flex justify-between border-t pt-2">
-                      <span className="text-muted-foreground">Subtotal</span>
-                      <span>{formatCurrency(selected.breakdown.subtotal)}</span>
-                    </div>
-                    {!isBusQuote && (
                       <div className="flex justify-between">
                         <span className="text-muted-foreground">
                           Gratuity ({Math.round(gratuityPct * 100)}%)
                         </span>
                         <span>{formatCurrency(selected.breakdown.gratuity)}</span>
                       </div>
-                    )}
-                    {selected.breakdown.taxes > 0 && (
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Taxes & fees</span>
-                        <span>{formatCurrency(selected.breakdown.taxes)}</span>
+                      {selected.breakdown.taxes > 0 && (
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Taxes & fees</span>
+                          <span>{formatCurrency(selected.breakdown.taxes)}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between border-t pt-2 text-base font-semibold">
+                        <span>Total</span>
+                        <span>{formatCurrency(selected.breakdown.total)}</span>
                       </div>
-                    )}
-                    <div className="flex justify-between border-t pt-2 text-base font-semibold">
-                      <span>{isBusQuote ? "Estimated Total" : "Total"}</span>
-                      <span>{formatCurrency(selected.breakdown.total)}</span>
                     </div>
-                  </div>
-
-                  {isBusQuote && (
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      This is an estimate. Your confirmed quote may adjust for
-                      route, timing, or availability.
-                    </p>
                   )}
 
                   {!isBusQuote && (
