@@ -774,14 +774,6 @@ export function BookFlow() {
                       <span className="flex items-center gap-1 text-sm text-muted-foreground">
                         <Users className="h-4 w-4" /> {q.vehicle.passengers}
                       </span>
-                      <div className="text-right">
-                        <div className="font-serif text-xl font-semibold">
-                          {formatCurrency(q.breakdown.total)}
-                        </div>
-                        <div className="text-[11px] text-muted-foreground">
-                          all-inclusive
-                        </div>
-                      </div>
                     </div>
                   </div>
                 );
