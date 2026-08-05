@@ -674,8 +674,8 @@ export function BookFlow() {
 
         {loading && (
           <div className="flex items-center gap-2 py-16 text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin" /> Calculating your fixed
-            price…
+            <Loader2 className="h-5 w-5 animate-spin" />
+            {isBusQuote ? "Loading available buses…" : "Calculating your fixed price…"}
           </div>
         )}
 

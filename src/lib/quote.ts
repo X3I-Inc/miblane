@@ -120,7 +120,10 @@ export async function generateFleetQuotes(
   let durationSeconds = 0;
   let routeSource: FleetQuoteResult["routeSource"] = "none";
 
-  const needsRoute = input.bookingType !== "HOURLY" && !!input.dropoff?.address;
+  // Charter bus is a request-a-quote flow — no fixed price is ever shown,
+  // so there's no reason to pay for a Google Directions lookup here.
+  const needsRoute =
+    !wantsBuses && input.bookingType !== "HOURLY" && !!input.dropoff?.address;
   if (needsRoute && input.dropoff) {
     const route = await getRoute(input.pickup, input.dropoff);
     distanceMeters = route.distanceMeters;
