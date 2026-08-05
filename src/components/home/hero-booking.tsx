@@ -55,7 +55,7 @@ export function HeroBooking() {
       {/* Left — pills, headline, booking card */}
       <div className="animate-fade-up">
         {/* Service pills — switch the booking mode in place (no navigation) */}
-        <div className="inline-flex flex-wrap gap-1 rounded-2xl border bg-card p-1 shadow-sm">
+        <div className="grid grid-cols-3 gap-1 rounded-2xl border bg-card p-1 shadow-sm">
           {PILLS.map((p) => (
             <button
               key={p.label}
@@ -63,14 +63,14 @@ export function HeroBooking() {
               onClick={() => setCategory(p.category)}
               aria-pressed={p.category === category}
               className={cn(
-                "flex items-center gap-1.5 rounded-full px-3.5 py-2.5 text-[13px] font-semibold transition-colors",
+                "flex items-center justify-center gap-0.5 rounded-full px-1 py-2.5 text-[10.5px] font-semibold transition-colors sm:gap-1.5 sm:px-3.5 sm:text-[13px]",
                 p.category === category
                   ? "bg-lavender text-foreground"
                   : "text-muted-foreground hover:bg-accent",
               )}
             >
-              <p.icon className="h-3.5 w-3.5" />
-              {p.label}
+              <p.icon className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{p.label}</span>
             </button>
           ))}
         </div>
