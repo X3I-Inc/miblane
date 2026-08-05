@@ -105,7 +105,7 @@ export function ServiceBookingHero({
 
         <div className="max-w-xl">
           {/* Service pills */}
-          <div className="grid grid-cols-3 gap-1 rounded-2xl border border-white/20 bg-white/10 p-1 backdrop-blur">
+          <div className="grid grid-cols-3 gap-1 rounded-2xl border border-white/20 bg-white/10 p-1 backdrop-blur sm:inline-flex">
             {PILLS.map((p) => (
               <button
                 key={p.label}
