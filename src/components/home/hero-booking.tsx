@@ -55,7 +55,7 @@ export function HeroBooking() {
       {/* Left — pills, headline, booking card */}
       <div className="animate-fade-up">
         {/* Service pills — switch the booking mode in place (no navigation) */}
-        <div className="inline-flex flex-wrap gap-1 rounded-full border bg-card p-1 shadow-sm">
+        <div className="inline-flex flex-wrap gap-1 rounded-2xl border bg-card p-1 shadow-sm">
           {PILLS.map((p) => (
             <button
               key={p.label}
