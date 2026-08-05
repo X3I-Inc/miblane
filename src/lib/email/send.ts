@@ -78,6 +78,14 @@ export const sendEmail = {
     const { subject, html } = T.adminNotificationEmail(b);
     safe(deliver(env.emailAdmin, subject, html));
   },
+  balanceCharged(b: EmailBooking, amount: number) {
+    const { subject, html } = T.balanceChargedEmail(b, amount);
+    safe(deliver(b.customerEmail, subject, html));
+  },
+  balanceChargeFailed(b: EmailBooking, reason: string) {
+    const { subject, html } = T.balanceChargeFailedAdminEmail(b, reason);
+    safe(deliver(env.emailAdmin, subject, html));
+  },
   contactLead(lead: Parameters<typeof T.contactLeadEmail>[0]) {
     const { subject, html } = T.contactLeadEmail(lead);
     safe(deliver(env.emailAdmin, subject, html));

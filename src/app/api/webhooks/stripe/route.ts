@@ -43,6 +43,7 @@ export async function POST(req: Request) {
 
         let chargeId: string | null = null;
         let receiptUrl: string | null = null;
+        let paymentMethodId: string | null = null;
         if (pi) {
           const intent = await stripe.paymentIntents.retrieve(pi, {
             expand: ["latest_charge"],
@@ -50,7 +51,16 @@ export async function POST(req: Request) {
           const charge = intent.latest_charge as Stripe.Charge | null;
           chargeId = charge?.id ?? null;
           receiptUrl = charge?.receipt_url ?? null;
+          paymentMethodId =
+            typeof intent.payment_method === "string"
+              ? intent.payment_method
+              : (intent.payment_method?.id ?? null);
         }
+
+        const customerId =
+          typeof session.customer === "string"
+            ? session.customer
+            : (session.customer?.id ?? null);
 
         await confirmBookingPaid({
           bookingId,
@@ -59,6 +69,12 @@ export async function POST(req: Request) {
           checkoutId: session.id,
           receiptUrl,
           amount: CENTS_TO_DOLLARS(session.amount_total ?? 0),
+          // Only present for DEPOSIT bookings (customer_creation +
+          // setup_future_usage were opted into at checkout) — lets us
+          // auto-charge the remaining balance later without the customer
+          // re-entering payment details.
+          stripeCustomerId: customerId,
+          stripePaymentMethodId: paymentMethodId,
         });
         break;
       }

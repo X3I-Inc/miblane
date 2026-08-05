@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendEmail } from "@/lib/email/send";
-import { toEmailBooking } from "@/lib/booking-service";
+import { toEmailBooking, chargeRemainingBalance } from "@/lib/booking-service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,5 +48,34 @@ export async function GET(req: Request) {
     sent += 1;
   }
 
-  return NextResponse.json({ reminded: sent, scanned: bookings.length });
+  // Auto-charge the remaining balance for deposit bookings whose trip is
+  // today — folded into this same cron because the Vercel Hobby plan caps
+  // us at 2 scheduled jobs.
+  const todayStart = new Date(now);
+  todayStart.setUTCHours(0, 0, 0, 0);
+  const todayEnd = new Date(now);
+  todayEnd.setUTCHours(23, 59, 59, 999);
+
+  const dueForBalance = await prisma.booking.findMany({
+    where: {
+      status: { in: ["CONFIRMED", "ASSIGNED"] },
+      pickupAt: { gte: todayStart, lte: todayEnd },
+      balanceChargedAt: null,
+      payments: { some: { type: "DEPOSIT", status: "SUCCEEDED" } },
+    },
+    include: { vehicle: true },
+  });
+
+  let charged = 0;
+  for (const b of dueForBalance) {
+    if (Number(b.amountPaid) >= Number(b.total)) continue;
+    await chargeRemainingBalance(b.id);
+    charged += 1;
+  }
+
+  return NextResponse.json({
+    reminded: sent,
+    scanned: bookings.length,
+    balanceChargesAttempted: charged,
+  });
 }

@@ -199,6 +199,27 @@ export function refundEmail(b: EmailBooking, amount: number) {
   return { subject: `Refund issued · ${b.reference}`, html: shell("Refund Confirmation", body) };
 }
 
+export function balanceChargedEmail(b: EmailBooking, amount: number) {
+  const body = `
+    ${heading("Remaining balance charged")}
+    <p style="color:#555;line-height:1.6;">Dear ${esc(b.customerName)}, the remaining balance of <strong>${formatCurrency(amount)}</strong> for your ride today has been charged to your card on file for reservation <strong>${b.reference}</strong>. This message serves as your receipt.</p>
+    ${rideDetails(b)}
+  `;
+  return { subject: `Balance charged · ${b.reference} · MiB Lane`, html: shell("Balance Charged", body) };
+}
+
+export function balanceChargeFailedAdminEmail(b: EmailBooking, reason: string) {
+  const body = `
+    ${heading("Balance auto-charge failed")}
+    <p style="color:#555;line-height:1.6;">The remaining balance for today's ride <strong>${b.reference}</strong> could not be automatically charged. Please follow up with the customer before pickup.</p>
+    <p style="font-size:14px;color:#b91c1c;"><strong>Reason:</strong> ${esc(reason)}</p>
+    ${rideDetails(b)}
+    <p style="font-size:14px;">Customer: <strong>${esc(b.customerName)}</strong> · ${esc(b.customerEmail)}${b.customerPhone ? ` · ${esc(b.customerPhone)}` : ""}</p>
+    <a href="${env.appUrl}/admin/bookings/${b.id}" style="display:inline-block;background:${INK};color:#fff;text-decoration:none;padding:12px 24px;border-radius:6px;font-size:14px;margin-top:8px;">OPEN BOOKING</a>
+  `;
+  return { subject: `⚠️ Balance charge failed · ${b.reference}`, html: shell("Balance Charge Failed", body) };
+}
+
 export function adminNotificationEmail(b: EmailBooking) {
   const body = `
     ${heading("New booking — pending confirmation")}

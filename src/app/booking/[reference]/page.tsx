@@ -47,6 +47,14 @@ async function reconcile(reference: string, sessionId?: string) {
       const charge = pi?.latest_charge as
         | import("stripe").Stripe.Charge
         | undefined;
+      const paymentMethodId =
+        typeof pi?.payment_method === "string"
+          ? pi.payment_method
+          : (pi?.payment_method as { id?: string } | undefined)?.id ?? null;
+      const customerId =
+        typeof session.customer === "string"
+          ? session.customer
+          : (session.customer as { id?: string } | null)?.id ?? null;
       await confirmBookingPaid({
         bookingId: session.metadata.bookingId,
         paymentIntentId: typeof pi === "object" ? pi?.id : null,
@@ -54,6 +62,8 @@ async function reconcile(reference: string, sessionId?: string) {
         checkoutId: session.id,
         receiptUrl: charge?.receipt_url ?? null,
         amount: CENTS_TO_DOLLARS(session.amount_total ?? 0),
+        stripeCustomerId: customerId,
+        stripePaymentMethodId: paymentMethodId,
       });
     }
   } catch (err) {

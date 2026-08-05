@@ -229,6 +229,14 @@ model Booking {
   depositAmount      Decimal       @default(0) @db.Decimal(10, 2)
   amountPaid         Decimal       @default(0) @db.Decimal(10, 2)
 
+  // Saved off the deposit payment so the remaining balance can be
+  // auto-charged off-session on the day of the trip, without the
+  // customer re-entering payment details.
+  stripeCustomerId      String?
+  stripePaymentMethodId String?
+  balanceChargedAt      DateTime?
+  balanceChargeFailedAt DateTime?
+
   // Relations
   vehicleId          String
   vehicle            Vehicle       @relation(fields: [vehicleId], references: [id])

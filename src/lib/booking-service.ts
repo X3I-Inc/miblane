@@ -158,6 +158,8 @@ export async function confirmBookingPaid(params: {
   checkoutId?: string | null;
   receiptUrl?: string | null;
   amount: number;
+  stripeCustomerId?: string | null;
+  stripePaymentMethodId?: string | null;
 }) {
   const booking = await prisma.booking.findUnique({
     where: { id: params.bookingId },
@@ -197,9 +199,16 @@ export async function confirmBookingPaid(params: {
     // first (via the dashboard or the buttons in adminNewBooking's email).
     const b = await tx.booking.update({
       where: { id: booking.id },
-      data: { status: "PENDING", amountPaid: newAmountPaid },
+      data: {
+        status: "PENDING",
+        amountPaid: newAmountPaid,
+        stripeCustomerId: params.stripeCustomerId ?? undefined,
+        stripePaymentMethodId: params.stripePaymentMethodId ?? undefined,
+      },
       include: { vehicle: true },
     });
+
+    const isFullyPaid = newAmountPaid >= toNumber(booking.total);
 
     if (!booking.invoice) {
       const number = await nextInvoiceNumber();
@@ -207,15 +216,20 @@ export async function confirmBookingPaid(params: {
         data: {
           number,
           bookingId: booking.id,
-          status: "PAID",
+          status: isFullyPaid ? "PAID" : "ISSUED",
           currency: booking.currency,
           subtotal: booking.subtotal,
           gratuity: booking.gratuity,
           taxes: booking.taxes,
           total: booking.total,
           lineItems: booking.quoteBreakdown as object,
-          paidAt: new Date(),
+          paidAt: isFullyPaid ? new Date() : null,
         },
+      });
+    } else if (isFullyPaid && booking.invoice.status !== "PAID") {
+      await tx.invoice.update({
+        where: { id: booking.invoice.id },
+        data: { status: "PAID", paidAt: new Date() },
       });
     }
 
@@ -240,4 +254,111 @@ export async function confirmBookingPaid(params: {
   sendEmail.adminNewBooking(emailData);
 
   return updated;
+}
+
+/**
+ * Charge the remaining balance for a DEPOSIT booking off-session, using the
+ * Customer + PaymentMethod saved from the original deposit checkout. Meant
+ * to be called from the day-of-trip cron — never throws, so a failure on
+ * one booking doesn't stop the rest of the batch.
+ */
+export async function chargeRemainingBalance(bookingId: string) {
+  const booking = await prisma.booking.findUnique({
+    where: { id: bookingId },
+    include: { vehicle: true, invoice: true },
+  });
+  if (!booking) return;
+
+  // Idempotency — never double-charge.
+  if (booking.balanceChargedAt) return;
+
+  const remaining = round2(toNumber(booking.total) - toNumber(booking.amountPaid));
+  if (remaining <= 0) return;
+
+  if (!booking.stripeCustomerId || !booking.stripePaymentMethodId) {
+    await prisma.booking.update({
+      where: { id: booking.id },
+      data: { balanceChargeFailedAt: new Date() },
+    });
+    sendEmail.balanceChargeFailed(
+      toEmailBooking(booking),
+      "No saved card on file for this booking (deposit was not collected via the off-session flow).",
+    );
+    return;
+  }
+
+  const { getStripe, DOLLARS_TO_CENTS } = await import("./stripe");
+  const stripe = getStripe();
+
+  try {
+    const intent = await stripe.paymentIntents.create({
+      amount: DOLLARS_TO_CENTS(remaining),
+      currency: booking.currency,
+      customer: booking.stripeCustomerId,
+      payment_method: booking.stripePaymentMethodId,
+      off_session: true,
+      confirm: true,
+      description: `MiB Lane ${booking.reference} — remaining balance`,
+      metadata: { bookingId: booking.id, reference: booking.reference, paymentType: "BALANCE" },
+    });
+
+    if (intent.status !== "succeeded") {
+      throw new Error(`Unexpected PaymentIntent status: ${intent.status}`);
+    }
+
+    const charge = intent.latest_charge;
+    const chargeId = typeof charge === "string" ? charge : (charge?.id ?? null);
+
+    const newAmountPaid = round2(toNumber(booking.amountPaid) + remaining);
+
+    const updated = await prisma.$transaction(async (tx) => {
+      await tx.payment.create({
+        data: {
+          bookingId: booking.id,
+          type: "BALANCE",
+          status: "SUCCEEDED",
+          amount: remaining,
+          currency: booking.currency,
+          stripePaymentIntentId: intent.id,
+          stripeChargeId: chargeId,
+        },
+      });
+
+      const b = await tx.booking.update({
+        where: { id: booking.id },
+        data: { amountPaid: newAmountPaid, balanceChargedAt: new Date() },
+        include: { vehicle: true },
+      });
+
+      if (booking.invoice && booking.invoice.status !== "PAID") {
+        await tx.invoice.update({
+          where: { id: booking.invoice.id },
+          data: { status: "PAID", paidAt: new Date() },
+        });
+      }
+
+      await tx.auditLog.create({
+        data: {
+          action: "booking.balance_charged",
+          entity: "Booking",
+          entityId: booking.id,
+          metadata: { amount: remaining, reference: booking.reference },
+        },
+      });
+
+      return b;
+    });
+
+    sendEmail.balanceCharged(toEmailBooking(updated), remaining);
+  } catch (err) {
+    console.error(`[balance-charge] failed for booking ${booking.id}`, err);
+    await prisma.booking.update({
+      where: { id: booking.id },
+      data: { balanceChargeFailedAt: new Date() },
+    });
+    sendEmail.balanceChargeFailed(
+      toEmailBooking(booking),
+      err instanceof Error ? err.message : "Unknown Stripe error",
+    );
+  }
 }

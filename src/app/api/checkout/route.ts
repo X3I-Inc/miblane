@@ -41,9 +41,15 @@ export async function POST(req: Request) {
     const { booking, chargeNow } = await createPendingBooking(parsed.data);
 
     const stripe = getStripe();
+    const isDeposit = parsed.data.paymentType === "DEPOSIT";
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       customer_email: booking.customerEmail,
+      // Deposit bookings need a saved Customer + payment method so the
+      // remaining balance can be auto-charged off-session later, on the
+      // day of the trip — a Checkout Session in "payment" mode doesn't
+      // create one by default.
+      ...(isDeposit ? { customer_creation: "always" as const } : {}),
       client_reference_id: booking.id,
       metadata: {
         bookingId: booking.id,
@@ -53,6 +59,7 @@ export async function POST(req: Request) {
       payment_intent_data: {
         metadata: { bookingId: booking.id, reference: booking.reference },
         description: `MiB Lane ${booking.reference} — ${booking.type.replace(/_/g, " ")}`,
+        ...(isDeposit ? { setup_future_usage: "off_session" as const } : {}),
       },
       line_items: [
         {
