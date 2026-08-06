@@ -40,6 +40,8 @@ export interface ServiceContent {
   heroVideo?: string;
   /** Optional real photo for the overview section (public path). */
   overviewImage?: string;
+  /** Optional CSS object-position for the overview photo (e.g. "center 70%"). */
+  overviewImagePosition?: string;
   /** Optional real photo for the standard hero's right-column frame (public path). */
   heroSideImage?: string;
   /** Optional full-width photo showcase band with an overlaid caption. */
@@ -447,6 +449,7 @@ export const SERVICES: ServiceContent[] = [
     overviewImageAlt: "Cadillac Escalade with rear hatch open, loaded with skis and gear in the snow",
     heroImage: "/ski-transfers-hero-bg.jpg",
     overviewImage: "/ski-transfers-overview.jpg",
+    overviewImagePosition: "center 68%",
     showcase: {
       image: "/ski-transfers-showcase.jpg",
       alt: "Black Cadillac Escalade with roof-mounted skis driving a snowy mountain forest road",

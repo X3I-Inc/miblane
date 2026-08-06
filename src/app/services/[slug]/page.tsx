@@ -207,6 +207,7 @@ export default async function ServiceDetailPage({
                 <img
                   src={service.overviewImage}
                   alt={service.overviewImageAlt}
+                  style={service.overviewImagePosition ? { objectPosition: service.overviewImagePosition } : undefined}
                   className="aspect-[4/3] w-full rounded-2xl object-cover shadow-card"
                 />
               ) : (

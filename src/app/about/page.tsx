@@ -63,7 +63,7 @@ export default function AboutPage() {
                 {[
                   ["100%", "Fixed pricing"],
                   ["24/7", "Reservations & support"],
-                  ["3", "Bay Area airports served"],
+                  ["28", "Bay Area airports served"],
                   ["21+", "Cities covered"],
                 ].map(([stat, label]) => (
                   <div key={label}>
