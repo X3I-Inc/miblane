@@ -1,5 +1,6 @@
 import "server-only";
 import { Resend } from "resend";
+import { after } from "next/server";
 import { env } from "../env";
 import type { EmailBooking } from "./templates";
 import * as T from "./templates";
@@ -36,9 +37,15 @@ async function deliver(to: string | string[], subject: string, html: string) {
   }
 }
 
-/** Fire-and-forget wrapper so email never blocks the request path. */
+/**
+ * Fire-and-forget wrapper so email never blocks the request path. Uses
+ * Next's after() so Vercel keeps the function alive until the send
+ * actually completes — without it, serverless functions can freeze
+ * immediately on response, killing the request before an un-awaited
+ * fetch to Resend ever gets sent.
+ */
 function safe(promise: Promise<unknown>) {
-  promise.catch((e) => console.error("[email] async failure:", e));
+  after(promise.catch((e) => console.error("[email] async failure:", e)));
 }
 
 export const sendEmail = {
