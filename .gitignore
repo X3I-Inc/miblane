@@ -37,3 +37,6 @@ next-env.d.ts
 # prisma
 /prisma/*.db
 /prisma/*.db-journal
+
+# database export (contains customer PII / payment data — never commit)
+/db-export/
