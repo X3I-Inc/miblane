@@ -26,9 +26,14 @@ export function formatCurrency(
 export function formatDateTime(date: Date | string): string {
   const d = typeof date === "string" ? new Date(date) : date;
   if (Number.isNaN(d.getTime())) return "—";
+  // dateStyle/timeStyle can't be combined with timeZoneName (throws
+  // "Invalid option : option") — use explicit component options instead.
   return new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
     timeZone: "America/Los_Angeles",
     timeZoneName: "short",
   }).format(d);
@@ -43,9 +48,14 @@ export function formatDateTime(date: Date | string): string {
 export function formatLocalDateTime(date: Date | string): string {
   const d = typeof date === "string" ? new Date(date) : date;
   if (Number.isNaN(d.getTime())) return "—";
+  // dateStyle/timeStyle can't be combined with timeZoneName (throws
+  // "Invalid option : option") — use explicit component options instead.
   return new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
     timeZoneName: "short",
   }).format(d);
 }
