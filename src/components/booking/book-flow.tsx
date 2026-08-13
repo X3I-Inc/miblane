@@ -40,7 +40,7 @@ import {
   CHAUFFEUR_CATEGORY_ORDER,
   COUNTRY_CODES,
 } from "@/lib/constants";
-import { formatCurrency, formatDateTime, cn } from "@/lib/utils";
+import { formatCurrency, formatLocalDateTime, cn } from "@/lib/utils";
 
 interface LineItem {
   key: string;
@@ -651,7 +651,7 @@ export function BookFlow() {
               </div>
             )}
             <div className="flex flex-wrap gap-x-6 gap-y-1 text-muted-foreground">
-              <span>{formatDateTime(draft.pickupAt)}</span>
+              <span>{formatLocalDateTime(draft.pickupAt)}</span>
               <span className="flex items-center gap-1">
                 <Users className="h-3.5 w-3.5" /> {draft.passengers}
               </span>

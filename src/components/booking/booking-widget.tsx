@@ -37,13 +37,30 @@ const TABS: { value: BookingType; label: string }[] = [
   { value: "HOURLY", label: "Hourly" },
 ];
 
+/**
+ * pickupAt/returnAt are stored as full ISO instants (UTC), never a bare
+ * "YYYY-MM-DDTHH:mm" string — a naive string means the customer's
+ * browser (their local time) and the server (whatever timezone it
+ * happens to run in) parse the *same* string as two different moments,
+ * which was silently rejecting valid future bookings as "in the past".
+ * splitDT/joinDT convert between that unambiguous instant and the
+ * date/time picker's local wall-clock fields using the browser's own
+ * timezone, so what the customer sees always matches what they typed.
+ */
 function splitDT(v: string) {
-  const [d = "", t = ""] = v.split("T");
-  return { date: d, time: t };
+  if (!v) return { date: "", time: "" };
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return { date: "", time: "" };
+  const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const time = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  return { date, time };
 }
 function joinDT(date: string, time: string) {
-  if (!date && !time) return "";
-  return `${date}T${time || "12:00"}`;
+  if (!date) return "";
+  const [y, m, d] = date.split("-").map(Number);
+  const [hh, mm] = (time || "12:00").split(":").map(Number);
+  if (!y || !m || !d) return "";
+  return new Date(y, m - 1, d, hh || 0, mm || 0).toISOString();
 }
 
 function CounterBox({

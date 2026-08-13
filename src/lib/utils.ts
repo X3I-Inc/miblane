@@ -17,6 +17,12 @@ export function formatCurrency(
   }).format(Number.isFinite(value) ? value : 0);
 }
 
+/**
+ * Every stored pickupAt/returnAt is a UTC instant — this always renders
+ * it in San Francisco time with an explicit zone abbreviation (PDT/PST)
+ * so admins, invoices, and emails are never ambiguous about which
+ * timezone a time is in.
+ */
 export function formatDateTime(date: Date | string): string {
   const d = typeof date === "string" ? new Date(date) : date;
   if (Number.isNaN(d.getTime())) return "—";
@@ -24,6 +30,23 @@ export function formatDateTime(date: Date | string): string {
     dateStyle: "medium",
     timeStyle: "short",
     timeZone: "America/Los_Angeles",
+    timeZoneName: "short",
+  }).format(d);
+}
+
+/**
+ * Client-only: renders in whichever timezone the browser is actually
+ * running in (the customer's own), not forced to San Francisco — used
+ * on the booking form so the review summary matches exactly what the
+ * customer just typed into the date/time picker.
+ */
+export function formatLocalDateTime(date: Date | string): string {
+  const d = typeof date === "string" ? new Date(date) : date;
+  if (Number.isNaN(d.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZoneName: "short",
   }).format(d);
 }
 
