@@ -20,7 +20,9 @@ export async function middleware(req: NextRequest) {
 
   // Only guard /admin (excluding the login page + auth action)
   if (pathname.startsWith("/admin")) {
-    if (pathname === "/admin/login") return NextResponse.next();
+    if (pathname === "/admin/login" || pathname === "/admin/set-password") {
+      return NextResponse.next();
+    }
 
     const token = req.cookies.get(COOKIE_NAME)?.value;
     if (!(await isValid(token))) {

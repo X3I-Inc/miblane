@@ -177,6 +177,17 @@ export const adminLoginSchema = z.object({
   password: z.string().min(6),
 });
 
+export const setPasswordSchema = z
+  .object({
+    token: z.string().min(1),
+    password: z.string().min(8, "Password must be at least 8 characters"),
+    confirmPassword: z.string(),
+  })
+  .refine((d) => d.password === d.confirmPassword, {
+    message: "Passwords don't match",
+    path: ["confirmPassword"],
+  });
+
 export const eventSchema = z.object({
   name: z.string().min(2).max(160),
   description: z.string().min(2).max(2000),
