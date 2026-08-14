@@ -14,6 +14,8 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { BOOKING_STATUS_LABELS } from "@/lib/constants";
+import { useTranslation } from "@/lib/i18n/language-context";
+import { formatCurrency } from "@/lib/utils";
 
 interface Props {
   bookingId: string;
@@ -35,6 +37,7 @@ export function BookingActions({
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
   const [notes, setNotes] = useState(adminNotes);
+  const { dict: t } = useTranslation();
 
   const run = (fn: () => Promise<unknown>, ok: string) => {
     setMsg(null);
@@ -43,7 +46,7 @@ export function BookingActions({
         await fn();
         setMsg(ok);
       } catch (e) {
-        setMsg(e instanceof Error ? e.message : "Action failed");
+        setMsg(e instanceof Error ? e.message : t.bookingDetail.msgActionFailed);
       }
     });
   };
@@ -54,38 +57,36 @@ export function BookingActions({
       {status === "PENDING" && (
         <div className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-4">
           <div className="text-sm font-medium text-amber-800">
-            Payment received — awaiting your confirmation
+            {t.bookingDetail.paymentReceivedTitle}
           </div>
           <p className="text-xs text-amber-700">
-            The customer has been emailed a receipt and told their reservation
-            is pending. Confirming or denying sends them a second email with
-            the outcome.
+            {t.bookingDetail.paymentReceivedBody}
           </p>
           <div className="flex gap-2">
             <Button
               className="flex-1 bg-emerald-700 text-white hover:bg-emerald-800"
               disabled={pending}
               onClick={() =>
-                run(() => confirmPendingBooking(bookingId), "Booking confirmed.")
+                run(() => confirmPendingBooking(bookingId), t.bookingDetail.msgBookingConfirmed)
               }
             >
-              Confirm Booking
+              {t.bookingDetail.confirmBooking}
             </Button>
             <Button
               variant="outline"
               className="flex-1 border-destructive/40 text-destructive hover:bg-destructive/10"
               disabled={pending}
               onClick={() => {
-                if (!window.confirm(`Deny this booking and refund $${amountPaid.toFixed(2)}?`))
+                if (!window.confirm(t.bookingDetail.denyConfirm(formatCurrency(amountPaid))))
                   return;
-                const reason = window.prompt("Reason for denial?") ?? "Denied by admin";
+                const reason = window.prompt(t.bookingDetail.denyReasonPrompt) ?? "Denied by admin";
                 run(
                   () => denyPendingBooking(bookingId, reason),
-                  "Booking denied and refunded.",
+                  t.bookingDetail.msgBookingDenied,
                 );
               }}
             >
-              Deny &amp; Refund
+              {t.bookingDetail.denyRefund}
             </Button>
           </div>
         </div>
@@ -93,39 +94,39 @@ export function BookingActions({
 
       {/* Status */}
       <div>
-        <Label className="mb-2 block">Update Status</Label>
+        <Label className="mb-2 block">{t.bookingDetail.updateStatus}</Label>
         <div className="flex gap-2">
           <select
             defaultValue={status}
             id="status-select"
             className="h-11 flex-1 rounded-md border border-input bg-background px-3 text-sm"
           >
-            {Object.entries(BOOKING_STATUS_LABELS).map(([k, v]) => (
-              <option key={k} value={k}>{v}</option>
+            {Object.keys(BOOKING_STATUS_LABELS).map((k) => (
+              <option key={k} value={k}>{(t.bookingStatus as Record<string, string>)[k]}</option>
             ))}
           </select>
           <Button
             disabled={pending}
             onClick={() => {
               const el = document.getElementById("status-select") as HTMLSelectElement;
-              run(() => updateBookingStatus(bookingId, el.value), "Status updated.");
+              run(() => updateBookingStatus(bookingId, el.value), t.bookingDetail.msgStatusUpdated);
             }}
           >
-            Save
+            {t.common.save}
           </Button>
         </div>
       </div>
 
       {/* Driver */}
       <div>
-        <Label className="mb-2 block">Assign Driver</Label>
+        <Label className="mb-2 block">{t.bookingDetail.assignDriver}</Label>
         <div className="flex gap-2">
           <select
             defaultValue={driverId ?? ""}
             id="driver-select"
             className="h-11 flex-1 rounded-md border border-input bg-background px-3 text-sm"
           >
-            <option value="">— Unassigned —</option>
+            <option value="">{t.bookingDetail.unassigned}</option>
             {drivers.map((d) => (
               <option key={d.id} value={d.id}>{d.name}</option>
             ))}
@@ -135,32 +136,32 @@ export function BookingActions({
             disabled={pending}
             onClick={() => {
               const el = document.getElementById("driver-select") as HTMLSelectElement;
-              run(() => assignDriver(bookingId, el.value || null), "Driver updated.");
+              run(() => assignDriver(bookingId, el.value || null), t.bookingDetail.msgDriverUpdated);
             }}
           >
-            Assign
+            {t.bookingDetail.assign}
           </Button>
         </div>
       </div>
 
       {/* Notes */}
       <div>
-        <Label className="mb-2 block">Internal Notes</Label>
+        <Label className="mb-2 block">{t.bookingDetail.internalNotes}</Label>
         <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
         <Button
           variant="outline"
           size="sm"
           className="mt-2"
           disabled={pending}
-          onClick={() => run(() => updateBookingNotes(bookingId, notes), "Notes saved.")}
+          onClick={() => run(() => updateBookingNotes(bookingId, notes), t.bookingDetail.msgNotesSaved)}
         >
-          Save Notes
+          {t.bookingDetail.saveNotes}
         </Button>
       </div>
 
       {/* Danger zone */}
       <div className="space-y-4 rounded-lg border border-destructive/30 bg-destructive/5 p-4">
-        <div className="text-sm font-medium text-destructive">Danger Zone</div>
+        <div className="text-sm font-medium text-destructive">{t.bookingDetail.dangerZone}</div>
 
         {status !== "CANCELLED" && status !== "REFUNDED" && (
           <div>
@@ -171,21 +172,21 @@ export function BookingActions({
               onClick={() => {
                 const confirmMsg =
                   amountPaid > 0
-                    ? `Cancel this booking and refund the full $${amountPaid.toFixed(2)} paid?`
-                    : "Cancel this booking?";
+                    ? t.bookingDetail.cancelConfirmWithRefund(formatCurrency(amountPaid))
+                    : t.bookingDetail.cancelConfirmNoRefund;
                 if (!window.confirm(confirmMsg)) return;
-                const reason = window.prompt("Cancellation reason?") ?? "Cancelled by admin";
+                const reason = window.prompt(t.bookingDetail.cancelReasonPrompt) ?? "Cancelled by admin";
                 run(
                   () => cancelBooking(bookingId, reason),
-                  amountPaid > 0 ? "Booking cancelled and refunded." : "Booking cancelled.",
+                  amountPaid > 0 ? t.bookingDetail.msgBookingCancelledRefunded : t.bookingDetail.msgBookingCancelled,
                 );
               }}
             >
-              Cancel Booking
+              {t.bookingDetail.cancelBooking}
             </Button>
             {amountPaid > 0 && (
               <p className="mt-1.5 text-xs text-muted-foreground">
-                Automatically refunds the ${amountPaid.toFixed(2)} paid.
+                {t.bookingDetail.autoRefundNote(formatCurrency(amountPaid))}
               </p>
             )}
           </div>
@@ -194,7 +195,7 @@ export function BookingActions({
 
       {pending && (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Working…
+          <Loader2 className="h-4 w-4 animate-spin" /> {t.common.working}
         </p>
       )}
       {msg && !pending && <p className="text-sm text-gold">{msg}</p>}

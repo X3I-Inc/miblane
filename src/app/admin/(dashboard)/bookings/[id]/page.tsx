@@ -6,8 +6,8 @@ import { PageHeader } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { BookingActions } from "@/components/admin/booking-actions";
 import { Button } from "@/components/ui/button";
-import { BOOKING_TYPE_LABELS } from "@/lib/constants";
 import { formatCurrency, formatDateTime, toNumber } from "@/lib/utils";
+import { getDict } from "@/lib/i18n/get-lang";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +16,7 @@ export default async function BookingDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const dict = await getDict();
   const { id } = await params;
   const [booking, drivers] = await Promise.all([
     prisma.booking.findUnique({
@@ -36,13 +37,13 @@ export default async function BookingDetailPage({
   return (
     <>
       <PageHeader
-        title={`Booking ${booking.reference}`}
-        description={`Created ${formatDateTime(booking.createdAt)}`}
+        title={dict.bookingDetail.bookingTitle(booking.reference)}
+        description={`${dict.bookingDetail.createdOn} ${formatDateTime(booking.createdAt)}`}
         action={
           <div className="flex items-center gap-3">
             <StatusBadge status={booking.status} />
             <Button asChild variant="ghost">
-              <Link href="/admin/bookings"><ArrowLeft className="h-4 w-4" /> Back</Link>
+              <Link href="/admin/bookings"><ArrowLeft className="h-4 w-4" /> {dict.bookingDetail.back}</Link>
             </Button>
           </div>
         }
@@ -52,26 +53,26 @@ export default async function BookingDetailPage({
         <div className="space-y-6 lg:col-span-2">
           {/* Trip */}
           <section className="rounded-xl border bg-card p-6">
-            <h2 className="mb-4 font-medium">Trip Details</h2>
+            <h2 className="mb-4 font-medium">{dict.bookingDetail.tripDetails}</h2>
             <div className="grid gap-4 sm:grid-cols-2">
-              {field("Service", BOOKING_TYPE_LABELS[booking.type])}
-              {field("Vehicle", booking.vehicle.name)}
-              {field("Pickup", booking.pickupAddress)}
-              {field("Drop-off", booking.dropoffAddress ?? "—")}
-              {field("Pickup time", formatDateTime(booking.pickupAt))}
-              {booking.hours ? field("Duration", `${booking.hours} hours`) : null}
-              {field("Passengers", booking.passengers)}
-              {field("Luggage", booking.luggage)}
-              {booking.flightNumber ? field("Flight", `${booking.airline ?? ""} ${booking.flightNumber}`) : null}
-              {booking.terminal ? field("Terminal", booking.terminal) : null}
-              {booking.meetAndGreet ? field("Meet & greet", "Yes") : null}
-              {booking.isRoundTrip && booking.returnAt ? field("Return", formatDateTime(booking.returnAt)) : null}
-              {booking.event ? field("Event", booking.event.name) : null}
-              {booking.driver ? field("Driver", `${booking.driver.name} · ${booking.driver.phone}`) : null}
+              {field(dict.bookingDetail.service, dict.bookingType[booking.type as keyof typeof dict.bookingType])}
+              {field(dict.bookingDetail.vehicle, booking.vehicle.name)}
+              {field(dict.bookingDetail.pickup, booking.pickupAddress)}
+              {field(dict.bookingDetail.dropoff, booking.dropoffAddress ?? "—")}
+              {field(dict.bookingDetail.pickupTime, formatDateTime(booking.pickupAt))}
+              {booking.hours ? field(dict.bookingDetail.duration, dict.bookingDetail.durationHours(booking.hours)) : null}
+              {field(dict.bookingDetail.passengers, booking.passengers)}
+              {field(dict.bookingDetail.luggage, booking.luggage)}
+              {booking.flightNumber ? field(dict.bookingDetail.flight, `${booking.airline ?? ""} ${booking.flightNumber}`) : null}
+              {booking.terminal ? field(dict.bookingDetail.terminal, booking.terminal) : null}
+              {booking.meetAndGreet ? field(dict.bookingDetail.meetAndGreet, dict.bookingDetail.yes) : null}
+              {booking.isRoundTrip && booking.returnAt ? field(dict.bookingDetail.returnLabel, formatDateTime(booking.returnAt)) : null}
+              {booking.event ? field(dict.bookingDetail.event, booking.event.name) : null}
+              {booking.driver ? field(dict.bookingDetail.driver, `${booking.driver.name} · ${booking.driver.phone}`) : null}
             </div>
             {booking.specialRequests && (
               <div className="mt-4 rounded-lg bg-secondary/60 p-4 text-sm">
-                <span className="text-muted-foreground">Special requests: </span>
+                <span className="text-muted-foreground">{dict.bookingDetail.specialRequests} </span>
                 {booking.specialRequests}
               </div>
             )}
@@ -79,23 +80,23 @@ export default async function BookingDetailPage({
 
           {/* Customer */}
           <section className="rounded-xl border bg-card p-6">
-            <h2 className="mb-4 font-medium">Customer</h2>
+            <h2 className="mb-4 font-medium">{dict.bookingDetail.customer}</h2>
             <div className="grid gap-4 sm:grid-cols-3">
-              {field("Name", booking.customerName)}
-              {field("Email", <a className="text-gold" href={`mailto:${booking.customerEmail}`}>{booking.customerEmail}</a>)}
-              {field("Phone", <a className="text-gold" href={`tel:${booking.customerPhone}`}>{booking.customerPhone}</a>)}
+              {field(dict.bookingDetail.name, booking.customerName)}
+              {field(dict.bookingDetail.email, <a className="text-gold" href={`mailto:${booking.customerEmail}`}>{booking.customerEmail}</a>)}
+              {field(dict.bookingDetail.phone, <a className="text-gold" href={`tel:${booking.customerPhone}`}>{booking.customerPhone}</a>)}
             </div>
           </section>
 
           {/* Payment */}
           <section className="rounded-xl border bg-card p-6">
-            <h2 className="mb-4 font-medium">Payment</h2>
+            <h2 className="mb-4 font-medium">{dict.bookingDetail.payment}</h2>
             <div className="space-y-1.5 text-sm">
-              <div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span>{formatCurrency(toNumber(booking.subtotal))}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Gratuity</span><span>{formatCurrency(toNumber(booking.gratuity))}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Taxes & fees</span><span>{formatCurrency(toNumber(booking.taxes))}</span></div>
-              <div className="flex justify-between border-t pt-2 font-semibold"><span>Total</span><span>{formatCurrency(toNumber(booking.total))}</span></div>
-              <div className="flex justify-between text-emerald-700"><span>Paid</span><span>{formatCurrency(toNumber(booking.amountPaid))}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">{dict.bookingDetail.subtotal}</span><span>{formatCurrency(toNumber(booking.subtotal))}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">{dict.bookingDetail.gratuity}</span><span>{formatCurrency(toNumber(booking.gratuity))}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">{dict.bookingDetail.taxesFees}</span><span>{formatCurrency(toNumber(booking.taxes))}</span></div>
+              <div className="flex justify-between border-t pt-2 font-semibold"><span>{dict.bookingDetail.total}</span><span>{formatCurrency(toNumber(booking.total))}</span></div>
+              <div className="flex justify-between text-emerald-700"><span>{dict.bookingDetail.paid}</span><span>{formatCurrency(toNumber(booking.amountPaid))}</span></div>
             </div>
             <div className="mt-4 space-y-2">
               {booking.payments.map((p) => (
@@ -118,7 +119,7 @@ export default async function BookingDetailPage({
             {booking.invoice && (
               <Button asChild variant="outline" size="sm" className="mt-4">
                 <Link href={`/booking/${booking.reference}/invoice`} target="_blank">
-                  View Invoice {booking.invoice.number}
+                  {dict.bookingDetail.viewInvoice} {booking.invoice.number}
                 </Link>
               </Button>
             )}
@@ -128,7 +129,7 @@ export default async function BookingDetailPage({
         {/* Actions */}
         <div className="lg:col-span-1">
           <section className="rounded-xl border bg-card p-6">
-            <h2 className="mb-4 font-medium">Manage</h2>
+            <h2 className="mb-4 font-medium">{dict.bookingDetail.manage}</h2>
             <BookingActions
               bookingId={booking.id}
               status={booking.status}

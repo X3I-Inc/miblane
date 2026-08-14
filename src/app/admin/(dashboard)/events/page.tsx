@@ -2,10 +2,12 @@ import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/admin/page-header";
 import { EventManager } from "@/components/admin/event-manager";
 import { toNumber } from "@/lib/utils";
+import { getDict } from "@/lib/i18n/get-lang";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminEventsPage() {
+  const dict = await getDict();
   const events = await prisma.event.findMany({
     orderBy: [{ startDate: "asc" }],
   });
@@ -13,8 +15,8 @@ export default async function AdminEventsPage() {
   return (
     <>
       <PageHeader
-        title="Events"
-        description="Manage Bay Area events. Past events auto-archive daily."
+        title={dict.events.title}
+        description={dict.events.description}
       />
       <div className="p-6">
         <EventManager

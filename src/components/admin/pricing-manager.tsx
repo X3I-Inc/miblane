@@ -5,6 +5,8 @@ import { updatePricingRule } from "@/lib/actions/content";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { useTranslation } from "@/lib/i18n/language-context";
+import type { Dict } from "@/lib/i18n/dictionary";
 
 export interface AdminRule {
   id: string;
@@ -15,18 +17,23 @@ export interface AdminRule {
   isActive: boolean;
 }
 
-const HINT: Record<string, string> = {
-  GRATUITY_PCT: "decimal (0.20 = 20%)",
-  TAX_PCT: "decimal (0.08 = 8%)",
-  PEAK_HOUR_MULTIPLIER: "multiplier (1.15 = +15%)",
-  VEHICLE_MULTIPLIER: "multiplier",
-};
+function hintFor(type: string, t: Dict): string | undefined {
+  switch (type) {
+    case "GRATUITY_PCT": return t.pricing.hintGratuity;
+    case "TAX_PCT": return t.pricing.hintTax;
+    case "PEAK_HOUR_MULTIPLIER": return t.pricing.hintPeak;
+    case "VEHICLE_MULTIPLIER": return t.pricing.hintVehicle;
+    default: return undefined;
+  }
+}
 
 function Row({ rule }: { rule: AdminRule }) {
   const [value, setValue] = useState(String(rule.value));
   const [active, setActive] = useState(rule.isActive);
   const [pending, start] = useTransition();
   const [saved, setSaved] = useState(false);
+  const { dict: t } = useTranslation();
+  const hint = hintFor(rule.type, t);
 
   return (
     <tr>
@@ -35,7 +42,7 @@ function Row({ rule }: { rule: AdminRule }) {
         <div className="text-xs text-muted-foreground">
           {rule.type}
           {rule.vehicleClass ? ` · ${rule.vehicleClass}` : ""}
-          {HINT[rule.type] ? ` · ${HINT[rule.type]}` : ""}
+          {hint ? ` · ${hint}` : ""}
         </div>
       </td>
       <td className="px-4 py-3">
@@ -52,7 +59,7 @@ function Row({ rule }: { rule: AdminRule }) {
           onClick={() => { setActive(!active); setSaved(false); }}
           className="text-sm"
         >
-          <Badge variant={active ? "success" : "muted"}>{active ? "Active" : "Off"}</Badge>
+          <Badge variant={active ? "success" : "muted"}>{active ? t.common.active : t.pricing.off}</Badge>
         </button>
       </td>
       <td className="px-4 py-3 text-right">
@@ -66,7 +73,7 @@ function Row({ rule }: { rule: AdminRule }) {
             })
           }
         >
-          {pending ? "Saving…" : saved ? "Saved ✓" : "Save"}
+          {pending ? t.common.saving : saved ? t.common.saved : t.common.save}
         </Button>
       </td>
     </tr>
@@ -74,15 +81,16 @@ function Row({ rule }: { rule: AdminRule }) {
 }
 
 export function PricingManager({ rules }: { rules: AdminRule[] }) {
+  const { dict: t } = useTranslation();
   return (
     <div className="overflow-hidden rounded-xl border bg-card">
       <table className="w-full text-sm">
         <thead className="border-b bg-secondary/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
           <tr>
-            <th className="px-4 py-3">Rule</th>
-            <th className="px-4 py-3">Value</th>
-            <th className="px-4 py-3">Status</th>
-            <th className="px-4 py-3 text-right">Action</th>
+            <th className="px-4 py-3">{t.pricing.colRule}</th>
+            <th className="px-4 py-3">{t.pricing.colValue}</th>
+            <th className="px-4 py-3">{t.common.status}</th>
+            <th className="px-4 py-3 text-right">{t.common.actions}</th>
           </tr>
         </thead>
         <tbody className="divide-y">

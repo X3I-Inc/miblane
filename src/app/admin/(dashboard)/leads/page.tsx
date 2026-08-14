@@ -3,17 +3,19 @@ import { PageHeader } from "@/components/admin/page-header";
 import { Badge } from "@/components/ui/badge";
 import { LeadStatusSelect } from "@/components/admin/lead-row";
 import { formatDateTime } from "@/lib/utils";
+import { getDict } from "@/lib/i18n/get-lang";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminLeadsPage() {
+  const dict = await getDict();
   const leads = await prisma.contactLead.findMany({ orderBy: { createdAt: "desc" } });
 
   return (
     <>
       <PageHeader
-        title="Leads & Inquiries"
-        description="Contact form submissions and corporate account requests."
+        title={dict.leads.title}
+        description={dict.leads.description}
       />
       <div className="p-6">
         <div className="space-y-4">
@@ -23,7 +25,7 @@ export default async function AdminLeadsPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-medium">{l.name}</span>
-                    {l.isCorporate && <Badge variant="gold">Corporate</Badge>}
+                    {l.isCorporate && <Badge variant="gold">{dict.leads.corporate}</Badge>}
                   </div>
                   <div className="text-sm text-muted-foreground">
                     <a href={`mailto:${l.email}`} className="text-gold">{l.email}</a>
@@ -38,7 +40,7 @@ export default async function AdminLeadsPage() {
               <p className="mt-1 text-sm text-muted-foreground">{l.message}</p>
             </div>
           ))}
-          {leads.length === 0 && <p className="text-sm text-muted-foreground">No leads yet.</p>}
+          {leads.length === 0 && <p className="text-sm text-muted-foreground">{dict.leads.noLeads}</p>}
         </div>
       </div>
     </>

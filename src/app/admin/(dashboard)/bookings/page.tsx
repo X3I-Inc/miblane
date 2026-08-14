@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { BOOKING_STATUS_LABELS } from "@/lib/constants";
 import { formatCurrency, formatDateTime, toNumber } from "@/lib/utils";
+import { getDict } from "@/lib/i18n/get-lang";
 import type { Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +19,7 @@ export default async function BookingsPage({
 }: {
   searchParams: Promise<{ q?: string; status?: string; page?: string }>;
 }) {
+  const dict = await getDict();
   const sp = await searchParams;
   const q = sp.q?.trim() ?? "";
   const status = sp.status ?? "";
@@ -56,12 +58,12 @@ export default async function BookingsPage({
   return (
     <>
       <PageHeader
-        title="Bookings"
-        description={`${total} total reservation${total === 1 ? "" : "s"}`}
+        title={dict.bookings.title}
+        description={dict.bookings.reservationsCount(total)}
         action={
           <Button asChild variant="outline">
             <a href={`/admin/bookings/export?${exportParams.toString()}`}>
-              <Download className="h-4 w-4" /> Export CSV
+              <Download className="h-4 w-4" /> {dict.bookings.exportCsv}
             </a>
           </Button>
         }
@@ -75,7 +77,7 @@ export default async function BookingsPage({
             <Input
               name="q"
               defaultValue={q}
-              placeholder="Search reference, name, email, phone, address…"
+              placeholder={dict.bookings.searchPlaceholder}
               className="pl-9"
             />
           </div>
@@ -84,15 +86,15 @@ export default async function BookingsPage({
             defaultValue={status}
             className="h-11 rounded-md border border-input bg-background px-3 text-sm"
           >
-            <option value="">All statuses</option>
-            {Object.entries(BOOKING_STATUS_LABELS).map(([k, v]) => (
-              <option key={k} value={k}>{v}</option>
+            <option value="">{dict.bookings.allStatuses}</option>
+            {Object.keys(BOOKING_STATUS_LABELS).map((k) => (
+              <option key={k} value={k}>{(dict.bookingStatus as Record<string, string>)[k]}</option>
             ))}
           </select>
-          <Button type="submit">Filter</Button>
+          <Button type="submit">{dict.bookings.filter}</Button>
           {(q || status) && (
             <Button asChild variant="ghost">
-              <Link href="/admin/bookings">Reset</Link>
+              <Link href="/admin/bookings">{dict.bookings.reset}</Link>
             </Button>
           )}
         </form>
@@ -103,12 +105,12 @@ export default async function BookingsPage({
             <table className="w-full text-sm">
               <thead className="border-b bg-secondary/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
-                  <th className="px-4 py-3">Reference</th>
-                  <th className="px-4 py-3">Customer</th>
-                  <th className="px-4 py-3">Pickup</th>
-                  <th className="px-4 py-3">Vehicle</th>
-                  <th className="px-4 py-3 text-right">Total</th>
-                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">{dict.bookings.colReference}</th>
+                  <th className="px-4 py-3">{dict.bookings.colCustomer}</th>
+                  <th className="px-4 py-3">{dict.bookings.colPickup}</th>
+                  <th className="px-4 py-3">{dict.bookings.colVehicle}</th>
+                  <th className="px-4 py-3 text-right">{dict.bookings.colTotal}</th>
+                  <th className="px-4 py-3">{dict.bookings.colStatus}</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -140,7 +142,7 @@ export default async function BookingsPage({
                 {bookings.length === 0 && (
                   <tr>
                     <td colSpan={6} className="px-4 py-12 text-center text-muted-foreground">
-                      No bookings found.
+                      {dict.bookings.noneFound}
                     </td>
                   </tr>
                 )}
@@ -152,19 +154,19 @@ export default async function BookingsPage({
         {/* Pagination */}
         {pages > 1 && (
           <div className="mt-4 flex items-center justify-between text-sm">
-            <span className="text-muted-foreground">Page {page} of {pages}</span>
+            <span className="text-muted-foreground">{dict.bookings.page(page, pages)}</span>
             <div className="flex gap-2">
               {page > 1 && (
                 <Button asChild variant="outline" size="sm">
                   <Link href={`/admin/bookings?${new URLSearchParams({ ...(q && { q }), ...(status && { status }), page: String(page - 1) })}`}>
-                    Previous
+                    {dict.bookings.previous}
                   </Link>
                 </Button>
               )}
               {page < pages && (
                 <Button asChild variant="outline" size="sm">
                   <Link href={`/admin/bookings?${new URLSearchParams({ ...(q && { q }), ...(status && { status }), page: String(page + 1) })}`}>
-                    Next
+                    {dict.bookings.next}
                   </Link>
                 </Button>
               )}

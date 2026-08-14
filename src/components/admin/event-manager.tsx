@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/utils";
+import { useTranslation } from "@/lib/i18n/language-context";
 
 export interface AdminEvent {
   id: string;
@@ -42,6 +43,7 @@ export function EventManager({ events }: { events: AdminEvent[] }) {
   const [showForm, setShowForm] = useState(false);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const { dict: t } = useTranslation();
 
   const openNew = () => {
     setEditing(null);
@@ -63,7 +65,7 @@ export function EventManager({ events }: { events: AdminEvent[] }) {
         setShowForm(false);
         setEditing(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to save event");
+        setError(err instanceof Error ? err.message : t.events.saveError);
       }
     });
   };
@@ -72,7 +74,7 @@ export function EventManager({ events }: { events: AdminEvent[] }) {
     <div className="space-y-6">
       {!showForm && (
         <Button variant="gold" onClick={openNew}>
-          <Plus className="h-4 w-4" /> Add Event
+          <Plus className="h-4 w-4" /> {t.events.addEvent}
         </Button>
       )}
 
@@ -82,68 +84,68 @@ export function EventManager({ events }: { events: AdminEvent[] }) {
           className="space-y-4 rounded-xl border bg-card p-6"
         >
           <div className="flex items-center justify-between">
-            <h3 className="font-medium">{editing ? "Edit Event" : "New Event"}</h3>
+            <h3 className="font-medium">{editing ? t.events.editEvent : t.events.newEvent}</h3>
             <button type="button" onClick={() => setShowForm(false)}>
               <X className="h-5 w-5 text-muted-foreground" />
             </button>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <Label className="mb-1.5 block">Name</Label>
+              <Label className="mb-1.5 block">{t.events.name}</Label>
               <Input name="name" required defaultValue={editing?.name} />
             </div>
             <div>
-              <Label className="mb-1.5 block">Category</Label>
+              <Label className="mb-1.5 block">{t.events.category}</Label>
               <Input name="category" defaultValue={editing?.category ?? "General"} />
             </div>
             <div>
-              <Label className="mb-1.5 block">Venue</Label>
+              <Label className="mb-1.5 block">{t.events.venue}</Label>
               <Input name="venue" required defaultValue={editing?.venue} />
             </div>
             <div>
-              <Label className="mb-1.5 block">City</Label>
+              <Label className="mb-1.5 block">{t.events.city}</Label>
               <Input name="city" required defaultValue={editing?.city} />
             </div>
             <div>
-              <Label className="mb-1.5 block">Start</Label>
+              <Label className="mb-1.5 block">{t.events.start}</Label>
               <Input type="datetime-local" name="startDate" required defaultValue={editing ? toLocal(editing.startDate) : ""} />
             </div>
             <div>
-              <Label className="mb-1.5 block">End</Label>
+              <Label className="mb-1.5 block">{t.events.end}</Label>
               <Input type="datetime-local" name="endDate" required defaultValue={editing ? toLocal(editing.endDate) : ""} />
             </div>
             <div>
-              <Label className="mb-1.5 block">Surcharge (USD)</Label>
+              <Label className="mb-1.5 block">{t.events.surcharge}</Label>
               <Input type="number" step="0.01" name="surcharge" defaultValue={editing?.surcharge ?? 0} />
             </div>
             <div>
-              <Label className="mb-1.5 block">Status</Label>
+              <Label className="mb-1.5 block">{t.events.status}</Label>
               <select name="status" defaultValue={editing?.status ?? "PUBLISHED"} className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm">
-                <option value="PUBLISHED">Published</option>
-                <option value="DRAFT">Draft</option>
-                <option value="ARCHIVED">Archived</option>
+                <option value="PUBLISHED">{t.events.published}</option>
+                <option value="DRAFT">{t.events.draft}</option>
+                <option value="ARCHIVED">{t.events.archived}</option>
               </select>
             </div>
             <div className="sm:col-span-2">
-              <Label className="mb-1.5 block">Image URL</Label>
+              <Label className="mb-1.5 block">{t.events.imageUrl}</Label>
               <Input name="imageUrl" defaultValue={editing?.imageUrl ?? ""} placeholder="https://…" />
             </div>
             <div className="sm:col-span-2">
-              <Label className="mb-1.5 block">Description</Label>
+              <Label className="mb-1.5 block">{t.events.description2}</Label>
               <Textarea name="description" required defaultValue={editing?.description} />
             </div>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" name="isHighlighted" defaultChecked={editing?.isHighlighted} className="h-4 w-4 accent-[hsl(var(--gold))]" />
-              Highlight this event
+              {t.events.highlight}
             </label>
           </div>
           {error && <p className="text-sm text-destructive">{error}</p>}
           <div className="flex gap-2">
             <Button type="submit" variant="gold" disabled={pending}>
-              {pending ? "Saving…" : editing ? "Update Event" : "Create Event"}
+              {pending ? t.common.saving : editing ? t.events.updateEvent : t.events.createEvent}
             </Button>
             <Button type="button" variant="ghost" onClick={() => setShowForm(false)}>
-              Cancel
+              {t.common.cancel}
             </Button>
           </div>
         </form>
@@ -153,11 +155,11 @@ export function EventManager({ events }: { events: AdminEvent[] }) {
         <table className="w-full text-sm">
           <thead className="border-b bg-secondary/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
-              <th className="px-4 py-3">Event</th>
-              <th className="px-4 py-3">Dates</th>
-              <th className="px-4 py-3">Surcharge</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3 text-right">Actions</th>
+              <th className="px-4 py-3">{t.events.colEvent}</th>
+              <th className="px-4 py-3">{t.events.colDates}</th>
+              <th className="px-4 py-3">{t.events.colSurcharge}</th>
+              <th className="px-4 py-3">{t.common.status}</th>
+              <th className="px-4 py-3 text-right">{t.common.actions}</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -176,7 +178,7 @@ export function EventManager({ events }: { events: AdminEvent[] }) {
                 <td className="px-4 py-3">${e.surcharge.toFixed(2)}</td>
                 <td className="px-4 py-3">
                   <Badge variant={e.status === "PUBLISHED" ? "success" : e.status === "ARCHIVED" ? "muted" : "warning"}>
-                    {e.status}
+                    {e.status === "PUBLISHED" ? t.events.published : e.status === "ARCHIVED" ? t.events.archived : t.events.draft}
                   </Badge>
                 </td>
                 <td className="px-4 py-3">
@@ -189,14 +191,14 @@ export function EventManager({ events }: { events: AdminEvent[] }) {
                     </button>
                     {e.status !== "ARCHIVED" ? (
                       <button title="Archive" onClick={() => start(() => setEventStatus(e.id, "ARCHIVED"))} className="rounded px-2 py-1 text-xs text-muted-foreground hover:bg-accent">
-                        Archive
+                        {t.events.archive}
                       </button>
                     ) : (
                       <button title="Publish" onClick={() => start(() => setEventStatus(e.id, "PUBLISHED"))} className="rounded px-2 py-1 text-xs text-muted-foreground hover:bg-accent">
-                        Publish
+                        {t.events.publish}
                       </button>
                     )}
-                    <button title="Delete" onClick={() => { if (confirm("Delete this event?")) start(() => deleteEvent(e.id)); }} className="rounded p-1.5 hover:bg-destructive/10">
+                    <button title="Delete" onClick={() => { if (confirm(t.events.deleteConfirm)) start(() => deleteEvent(e.id)); }} className="rounded p-1.5 hover:bg-destructive/10">
                       <Trash2 className="h-4 w-4 text-destructive" />
                     </button>
                   </div>
@@ -204,7 +206,7 @@ export function EventManager({ events }: { events: AdminEvent[] }) {
               </tr>
             ))}
             {events.length === 0 && (
-              <tr><td colSpan={5} className="px-4 py-10 text-center text-muted-foreground">No events yet.</td></tr>
+              <tr><td colSpan={5} className="px-4 py-10 text-center text-muted-foreground">{t.events.noEvents}</td></tr>
             )}
           </tbody>
         </table>

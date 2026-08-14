@@ -10,10 +10,12 @@ import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { formatCurrency, formatDateTime, toNumber } from "@/lib/utils";
+import { getDict } from "@/lib/i18n/get-lang";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminDashboard() {
+  const dict = await getDict();
   const now = new Date();
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
@@ -59,16 +61,16 @@ export default async function AdminDashboard() {
   const monthRevenue = toNumber(monthRevenueAgg._sum.amountPaid);
 
   const stats = [
-    { label: "Total Revenue", value: formatCurrency(totalRevenue), icon: DollarSign },
-    { label: "This Month", value: formatCurrency(monthRevenue), icon: TrendingUp },
-    { label: "Total Bookings", value: String(totalBookings), icon: CalendarClock },
-    { label: "Pending Confirmation", value: String(pendingCount), icon: Clock },
-    { label: "New Leads", value: String(leadCount), icon: Users },
+    { label: dict.dashboard.totalRevenue, value: formatCurrency(totalRevenue), icon: DollarSign },
+    { label: dict.dashboard.thisMonth, value: formatCurrency(monthRevenue), icon: TrendingUp },
+    { label: dict.dashboard.totalBookings, value: String(totalBookings), icon: CalendarClock },
+    { label: dict.dashboard.pendingConfirmation, value: String(pendingCount), icon: Clock },
+    { label: dict.dashboard.newLeads, value: String(leadCount), icon: Users },
   ];
 
   return (
     <>
-      <PageHeader title="Dashboard" description="Revenue, bookings, and operations at a glance." />
+      <PageHeader title={dict.dashboard.title} description={dict.dashboard.description} />
       <div className="space-y-8 p-6">
         {/* Stats */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -85,7 +87,7 @@ export default async function AdminDashboard() {
 
         {/* Status breakdown */}
         <div className="rounded-xl border bg-card p-5">
-          <h2 className="mb-4 text-sm font-medium">Bookings by Status</h2>
+          <h2 className="mb-4 text-sm font-medium">{dict.dashboard.bookingsByStatus}</h2>
           <div className="flex flex-wrap gap-3">
             {statusCounts.map((s) => (
               <div key={s.status} className="flex items-center gap-2 rounded-lg border px-3 py-2">
@@ -94,7 +96,7 @@ export default async function AdminDashboard() {
               </div>
             ))}
             {statusCounts.length === 0 && (
-              <p className="text-sm text-muted-foreground">No bookings yet.</p>
+              <p className="text-sm text-muted-foreground">{dict.dashboard.noBookingsYet}</p>
             )}
           </div>
         </div>
@@ -103,12 +105,12 @@ export default async function AdminDashboard() {
           {/* Upcoming rides */}
           <div className="rounded-xl border bg-card">
             <div className="flex items-center justify-between border-b p-5">
-              <h2 className="text-sm font-medium">Upcoming Rides</h2>
-              <Link href="/admin/bookings" className="text-xs text-gold hover:underline">View all</Link>
+              <h2 className="text-sm font-medium">{dict.dashboard.upcomingRides}</h2>
+              <Link href="/admin/bookings" className="text-xs text-gold hover:underline">{dict.dashboard.viewAll}</Link>
             </div>
             <div className="divide-y">
               {upcoming.length === 0 && (
-                <p className="p-5 text-sm text-muted-foreground">No upcoming rides.</p>
+                <p className="p-5 text-sm text-muted-foreground">{dict.dashboard.noUpcomingRides}</p>
               )}
               {upcoming.map((b) => (
                 <Link key={b.id} href={`/admin/bookings/${b.id}`} className="flex items-center justify-between p-4 hover:bg-accent/50">
@@ -127,12 +129,12 @@ export default async function AdminDashboard() {
           {/* Recent bookings */}
           <div className="rounded-xl border bg-card">
             <div className="flex items-center justify-between border-b p-5">
-              <h2 className="text-sm font-medium">Recent Bookings</h2>
-              <Link href="/admin/bookings" className="text-xs text-gold hover:underline">View all</Link>
+              <h2 className="text-sm font-medium">{dict.dashboard.recentBookings}</h2>
+              <Link href="/admin/bookings" className="text-xs text-gold hover:underline">{dict.dashboard.viewAll}</Link>
             </div>
             <div className="divide-y">
               {recent.length === 0 && (
-                <p className="p-5 text-sm text-muted-foreground">No bookings yet.</p>
+                <p className="p-5 text-sm text-muted-foreground">{dict.dashboard.noBookingsYet}</p>
               )}
               {recent.map((b) => (
                 <Link key={b.id} href={`/admin/bookings/${b.id}`} className="flex items-center justify-between p-4 hover:bg-accent/50">

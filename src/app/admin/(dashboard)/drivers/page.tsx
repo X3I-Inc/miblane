@@ -1,15 +1,17 @@
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/admin/page-header";
 import { DriverManager } from "@/components/admin/driver-manager";
+import { getDict } from "@/lib/i18n/get-lang";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminDriversPage() {
+  const dict = await getDict();
   const drivers = await prisma.driver.findMany({ orderBy: { name: "asc" } });
 
   return (
     <>
-      <PageHeader title="Drivers" description="Manage chauffeurs available for driver assignment on bookings." />
+      <PageHeader title={dict.drivers.title} description={dict.drivers.description} />
       <div className="p-6">
         <DriverManager
           drivers={drivers.map((d) => ({

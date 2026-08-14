@@ -2,15 +2,17 @@ import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/admin/page-header";
 import { FleetManager } from "@/components/admin/fleet-manager";
 import { toNumber } from "@/lib/utils";
+import { getDict } from "@/lib/i18n/get-lang";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminFleetPage() {
+  const dict = await getDict();
   const vehicles = await prisma.vehicle.findMany({ orderBy: { sortOrder: "asc" } });
 
   return (
     <>
-      <PageHeader title="Fleet" description="Manage vehicles, capacities, amenities, and per-vehicle rates." />
+      <PageHeader title={dict.fleet.title} description={dict.fleet.description} />
       <div className="p-6">
         <FleetManager
           vehicles={vehicles.map((v) => ({
