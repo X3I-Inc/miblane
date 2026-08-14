@@ -28,7 +28,6 @@ export const quoteRequestSchema = z
     returnAt: z.string().optional(),
     meetAndGreet: z.boolean().default(false),
     eventId: z.string().optional(),
-    gratuityPct: z.number().min(0).max(0.5).optional(),
   })
   .refine(
     (d) =>
@@ -80,7 +79,6 @@ export const createBookingSchema = z
     luggage: z.number().int().min(0).max(30),
     specialRequests: z.string().max(1000).optional(),
 
-    gratuityPct: z.number().min(0).max(0.5).optional(),
     eventId: z.string().optional(),
 
     customerName: z.string().min(2, "Name is required").max(120),

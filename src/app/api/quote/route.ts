@@ -19,7 +19,6 @@ const schema = z
     meetAndGreet: z.boolean().optional(),
     eventId: z.string().optional(),
     vehicleGroup: z.enum(["STANDARD", "BUS"]).default("STANDARD"),
-    gratuityPct: z.number().min(0).max(0.5).optional(),
   })
   .refine((d) => (d.bookingType === "HOURLY" ? !!d.hours : !!d.dropoff?.address), {
     message: "Drop-off required",
@@ -79,7 +78,6 @@ export async function POST(req: Request) {
       luggage: d.luggage,
       meetAndGreet: d.meetAndGreet,
       eventId: d.eventId,
-      gratuityPct: d.gratuityPct,
       vehicleGroup: d.vehicleGroup,
     });
     return NextResponse.json(result);

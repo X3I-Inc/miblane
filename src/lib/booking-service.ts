@@ -53,7 +53,6 @@ export async function createPendingBooking(input: CreateBookingInput) {
     isRoundTrip: input.isRoundTrip,
     meetAndGreet: input.meetAndGreet,
     eventId: input.eventId,
-    gratuityPct: input.gratuityPct,
   });
 
   // The /book UI already disables over-capacity vehicles, but that's

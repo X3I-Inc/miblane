@@ -84,7 +84,8 @@ interface QuoteResponse {
   quotes: VehicleQuote[];
 }
 
-const GRATUITY_OPTIONS = [0.15, 0.18, 0.2, 0.25];
+/** Fixed — no customer-facing selector; the app-wide gratuity rate. */
+const GRATUITY_PCT = 0.2;
 /** sessionStorage fallback so a trip survives even if the URL loses its
  * query params on the way back from Stripe (bfcache eviction, redirect
  * quirks, etc). The URL stays the source of truth whenever it's present. */
@@ -302,7 +303,7 @@ export function BookFlow() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [gratuityPct, setGratuityPct] = useState(0.2);
+  const gratuityPct = GRATUITY_PCT;
   const [paymentType, setPaymentType] = useState<"FULL" | "DEPOSIT">("FULL");
   const [submitting, setSubmitting] = useState(false);
 
@@ -346,7 +347,6 @@ export function BookFlow() {
           meetAndGreet: form.meetAndGreet,
           eventId: draft.eventId || undefined,
           vehicleGroup: draft.vehicleGroup,
-          gratuityPct,
         }),
       });
       const json = await res.json();
@@ -503,7 +503,6 @@ export function BookFlow() {
           passengers: draft.passengers,
           luggage: draft.luggage,
           specialRequests: form.specialRequests || undefined,
-          gratuityPct,
           eventId: draft.eventId || undefined,
           customerName: form.customerName,
           customerEmail: form.customerEmail,
@@ -929,28 +928,6 @@ export function BookFlow() {
 
                   {!isBusQuote && (
                     <>
-                      {/* Gratuity selector */}
-                      <div className="mt-5">
-                        <Label className="mb-2 block">Gratuity</Label>
-                        <div className="grid grid-cols-4 gap-2">
-                          {GRATUITY_OPTIONS.map((g) => (
-                            <button
-                              key={g}
-                              type="button"
-                              onClick={() => setGratuityPct(g)}
-                              className={cn(
-                                "rounded-md border py-2 text-sm transition-colors",
-                                gratuityPct === g
-                                  ? "border-gold bg-gold/10 font-semibold text-gold"
-                                  : "hover:bg-accent",
-                              )}
-                            >
-                              {Math.round(g * 100)}%
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
                       {/* Payment type */}
                       <div className="mt-5">
                         <Label className="mb-2 block">Payment</Label>
