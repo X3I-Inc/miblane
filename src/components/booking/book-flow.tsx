@@ -304,7 +304,8 @@ export function BookFlow() {
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const gratuityPct = GRATUITY_PCT;
-  const [paymentType, setPaymentType] = useState<"FULL" | "DEPOSIT">("FULL");
+  /** Full payment only — no deposit option on checkout. */
+  const paymentType = "FULL" as const;
   const [submitting, setSubmitting] = useState(false);
 
   const [form, setForm] = useState({
@@ -573,11 +574,7 @@ export function BookFlow() {
 
   const isBusQuote = draft.vehicleGroup === "BUS";
 
-  const chargeNow =
-    selected &&
-    (paymentType === "DEPOSIT"
-      ? selected.breakdown.depositAmount
-      : selected.breakdown.total);
+  const chargeNow = selected && selected.breakdown.total;
 
   if (missingTrip && recovering) {
     return (
@@ -924,47 +921,6 @@ export function BookFlow() {
                         <span>{formatCurrency(selected.breakdown.total)}</span>
                       </div>
                     </div>
-                  )}
-
-                  {!isBusQuote && (
-                    <>
-                      {/* Payment type */}
-                      <div className="mt-5">
-                        <Label className="mb-2 block">Payment</Label>
-                        <div className="grid grid-cols-2 gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setPaymentType("FULL")}
-                            className={cn(
-                              "rounded-md border p-3 text-left text-sm transition-colors",
-                              paymentType === "FULL"
-                                ? "border-gold bg-gold/10"
-                                : "hover:bg-accent",
-                            )}
-                          >
-                            <div className="font-medium">Pay in full</div>
-                            <div className="text-xs text-muted-foreground">
-                              {formatCurrency(selected.breakdown.total)}
-                            </div>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setPaymentType("DEPOSIT")}
-                            className={cn(
-                              "rounded-md border p-3 text-left text-sm transition-colors",
-                              paymentType === "DEPOSIT"
-                                ? "border-gold bg-gold/10"
-                                : "hover:bg-accent",
-                            )}
-                          >
-                            <div className="font-medium">25% deposit</div>
-                            <div className="text-xs text-muted-foreground">
-                              {formatCurrency(selected.breakdown.depositAmount)} now
-                            </div>
-                          </button>
-                        </div>
-                      </div>
-                    </>
                   )}
 
                   {/* Contact form */}
