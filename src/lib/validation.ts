@@ -74,6 +74,10 @@ export const createBookingSchema = z
     airline: z.string().max(60).optional(),
     terminal: z.string().max(60).optional(),
     meetAndGreet: z.boolean().default(false),
+    luggageAssistance: z.boolean().default(false),
+    travelingWithChild: z.boolean().default(false),
+    boosterSeatCount: z.number().int().min(0).max(10).default(0),
+    infantSeatCount: z.number().int().min(0).max(10).default(0),
 
     passengers: z.number().int().min(1).max(60),
     luggage: z.number().int().min(0).max(30),

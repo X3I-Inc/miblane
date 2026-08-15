@@ -17,6 +17,8 @@ const schema = z
     passengers: z.number().int().min(1).max(60).default(1),
     luggage: z.number().int().min(0).max(30).default(0),
     meetAndGreet: z.boolean().optional(),
+    luggageAssistance: z.boolean().optional(),
+    travelingWithChild: z.boolean().optional(),
     eventId: z.string().optional(),
     vehicleGroup: z.enum(["STANDARD", "BUS"]).default("STANDARD"),
   })
@@ -77,6 +79,8 @@ export async function POST(req: Request) {
       passengers: d.passengers,
       luggage: d.luggage,
       meetAndGreet: d.meetAndGreet,
+      luggageAssistance: d.luggageAssistance,
+      travelingWithChild: d.travelingWithChild,
       eventId: d.eventId,
       vehicleGroup: d.vehicleGroup,
     });

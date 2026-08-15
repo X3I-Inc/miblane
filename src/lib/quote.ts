@@ -14,6 +14,8 @@ export interface QuoteServiceInput {
   hours?: number;
   isRoundTrip?: boolean;
   meetAndGreet?: boolean;
+  luggageAssistance?: boolean;
+  travelingWithChild?: boolean;
   eventId?: string;
   gratuityPct?: number;
 }
@@ -56,6 +58,8 @@ export interface FleetQuoteInput {
   passengers?: number;
   luggage?: number;
   meetAndGreet?: boolean;
+  luggageAssistance?: boolean;
+  travelingWithChild?: boolean;
   eventId?: string;
   gratuityPct?: number;
   /** STANDARD = chauffeur fleet (default), BUS = charter bus lineup only. */
@@ -165,6 +169,8 @@ export async function generateFleetQuotes(
         hours: input.hours,
         isAirport,
         meetAndGreet: input.meetAndGreet,
+        luggageAssistance: input.luggageAssistance,
+        travelingWithChild: input.travelingWithChild,
         eventSurcharge,
         gratuityPct: input.gratuityPct,
       },
@@ -258,6 +264,8 @@ export async function generateQuote(
       hours: input.hours,
       isAirport,
       meetAndGreet: input.meetAndGreet,
+      luggageAssistance: input.luggageAssistance,
+      travelingWithChild: input.travelingWithChild,
       eventSurcharge,
       gratuityPct: input.gratuityPct,
     },

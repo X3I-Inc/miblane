@@ -18,6 +18,8 @@ export type PricingRuleType =
   | "PEAK_HOUR_MULTIPLIER"
   | "VEHICLE_MULTIPLIER"
   | "MEET_AND_GREET"
+  | "LUGGAGE_ASSISTANCE"
+  | "CHILD_SEAT"
   | "GRATUITY_PCT"
   | "TAX_PCT"
   | "MINIMUM_FARE";
@@ -53,6 +55,8 @@ export interface QuoteInput {
   hours?: number;
   isAirport?: boolean;
   meetAndGreet?: boolean;
+  luggageAssistance?: boolean;
+  travelingWithChild?: boolean;
   eventSurcharge?: number;
   /** Customer-selected gratuity percent (e.g. 0.18). Overrides default rule. */
   gratuityPct?: number;
@@ -212,6 +216,23 @@ export function calculateQuote(
       label: "Meet & greet (in-terminal)",
       amount: fee,
     });
+    subtotal += fee;
+  }
+
+  // Luggage assistance
+  if (input.luggageAssistance) {
+    const rule = findRule(rules, "LUGGAGE_ASSISTANCE", cls);
+    const fee = rule?.value ?? 40;
+    lineItems.push({ key: "luggage_assistance", label: "Luggage assistance", amount: fee });
+    subtotal += fee;
+  }
+
+  // Traveling with a child (booster/infant seat counts are informational
+  // only — don't affect price)
+  if (input.travelingWithChild) {
+    const rule = findRule(rules, "CHILD_SEAT", cls);
+    const fee = rule?.value ?? 40;
+    lineItems.push({ key: "child_seat", label: "Traveling with a child", amount: fee });
     subtotal += fee;
   }
 

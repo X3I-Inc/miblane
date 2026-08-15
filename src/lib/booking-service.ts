@@ -52,6 +52,8 @@ export async function createPendingBooking(input: CreateBookingInput) {
     hours: input.hours,
     isRoundTrip: input.isRoundTrip,
     meetAndGreet: input.meetAndGreet,
+    luggageAssistance: input.luggageAssistance,
+    travelingWithChild: input.travelingWithChild,
     eventId: input.eventId,
   });
 
@@ -106,6 +108,11 @@ export async function createPendingBooking(input: CreateBookingInput) {
       airline: input.airline,
       terminal: input.terminal,
       meetAndGreet: input.meetAndGreet,
+
+      luggageAssistance: input.luggageAssistance,
+      travelingWithChild: input.travelingWithChild,
+      boosterSeatCount: input.boosterSeatCount,
+      infantSeatCount: input.infantSeatCount,
 
       passengers: input.passengers,
       luggage: input.luggage,

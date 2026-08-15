@@ -84,6 +84,8 @@ enum PricingRuleType {
   PEAK_HOUR_MULTIPLIER
   VEHICLE_MULTIPLIER
   MEET_AND_GREET
+  LUGGAGE_ASSISTANCE
+  CHILD_SEAT
   GRATUITY_PCT
   TAX_PCT
   MINIMUM_FARE
@@ -214,6 +216,12 @@ model Booking {
   airline            String?
   terminal           String?
   meetAndGreet       Boolean       @default(false)
+
+  // Extra services — copied fees, not customer-configurable amounts.
+  luggageAssistance  Boolean       @default(false)
+  travelingWithChild Boolean       @default(false)
+  boosterSeatCount   Int           @default(0)
+  infantSeatCount    Int           @default(0)
 
   passengers         Int           @default(1)
   luggage            Int           @default(0)

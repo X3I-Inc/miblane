@@ -6,16 +6,21 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowLeft,
+  Baby,
   Briefcase,
   Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  DollarSign,
   Loader2,
   Lock,
+  LuggageIcon,
   MapPin,
   Maximize2,
+  Minus,
   Plane,
+  Plus,
   Send,
   Users,
   X,
@@ -318,6 +323,10 @@ export function BookFlow() {
     airline: draft.airline,
     terminal: draft.terminal,
     meetAndGreet: draft.meetAndGreet,
+    luggageAssistance: false,
+    travelingWithChild: false,
+    boosterSeatCount: 0,
+    infantSeatCount: 0,
   });
 
   const fetchQuotes = useCallback(async () => {
@@ -346,6 +355,8 @@ export function BookFlow() {
           passengers: draft.passengers,
           luggage: draft.luggage,
           meetAndGreet: form.meetAndGreet,
+          luggageAssistance: form.luggageAssistance,
+          travelingWithChild: form.travelingWithChild,
           eventId: draft.eventId || undefined,
           vehicleGroup: draft.vehicleGroup,
         }),
@@ -371,7 +382,7 @@ export function BookFlow() {
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft, gratuityPct, form.meetAndGreet]);
+  }, [draft, gratuityPct, form.meetAndGreet, form.luggageAssistance, form.travelingWithChild]);
 
   useEffect(() => {
     if (missingTrip) {
@@ -501,6 +512,10 @@ export function BookFlow() {
           airline: form.airline || undefined,
           terminal: form.terminal || undefined,
           meetAndGreet: form.meetAndGreet,
+          luggageAssistance: form.luggageAssistance,
+          travelingWithChild: form.travelingWithChild,
+          boosterSeatCount: form.boosterSeatCount,
+          infantSeatCount: form.infantSeatCount,
           passengers: draft.passengers,
           luggage: draft.luggage,
           specialRequests: form.specialRequests || undefined,
@@ -1004,6 +1019,119 @@ export function BookFlow() {
                     Add in-terminal meet &amp; greet
                   </label>
                 )}
+
+                <div className="space-y-3 rounded-lg border p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gold/10 text-gold">
+                        <LuggageIcon className="h-4 w-4" />
+                      </span>
+                      <div>
+                        <p className="text-sm font-medium">Luggage assistance</p>
+                        <p className="flex items-center gap-0.5 text-xs text-muted-foreground">
+                          <DollarSign className="h-3 w-3" />40
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={form.luggageAssistance}
+                      onClick={() =>
+                        setForm({ ...form, luggageAssistance: !form.luggageAssistance })
+                      }
+                      className={cn(
+                        "relative h-6 w-11 shrink-0 rounded-full transition-colors",
+                        form.luggageAssistance ? "bg-gold" : "bg-muted",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform",
+                          form.luggageAssistance ? "translate-x-[22px]" : "translate-x-0.5",
+                        )}
+                      />
+                    </button>
+                  </div>
+
+                  <div className="border-t" />
+
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gold/10 text-gold">
+                        <Baby className="h-4 w-4" />
+                      </span>
+                      <div>
+                        <p className="text-sm font-medium">Traveling with a child</p>
+                        <p className="flex items-center gap-0.5 text-xs text-muted-foreground">
+                          <DollarSign className="h-3 w-3" />40
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={form.travelingWithChild}
+                      onClick={() =>
+                        setForm({ ...form, travelingWithChild: !form.travelingWithChild })
+                      }
+                      className={cn(
+                        "relative h-6 w-11 shrink-0 rounded-full transition-colors",
+                        form.travelingWithChild ? "bg-gold" : "bg-muted",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform",
+                          form.travelingWithChild ? "translate-x-[22px]" : "translate-x-0.5",
+                        )}
+                      />
+                    </button>
+                  </div>
+
+                  {form.travelingWithChild && (
+                    <div className="space-y-2 pt-1">
+                      {(
+                        [
+                          {
+                            key: "boosterSeatCount" as const,
+                            label: "Youth booster seat",
+                          },
+                          {
+                            key: "infantSeatCount" as const,
+                            label: "Infant and child safety seat",
+                          },
+                        ]
+                      ).map(({ key, label }) => (
+                        <div key={key} className="flex items-center justify-between gap-3 pl-12">
+                          <p className="text-sm text-muted-foreground">{label}</p>
+                          <div className="flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setForm({ ...form, [key]: Math.max(0, form[key] - 1) })
+                              }
+                              disabled={form[key] === 0}
+                              className="flex h-7 w-7 items-center justify-center rounded-full border disabled:opacity-40"
+                            >
+                              <Minus className="h-3.5 w-3.5" />
+                            </button>
+                            <span className="w-4 text-center text-sm">{form[key]}</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setForm({ ...form, [key]: Math.min(10, form[key] + 1) })
+                              }
+                              className="flex h-7 w-7 items-center justify-center rounded-full border"
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
 
               {error && !submitting && (
