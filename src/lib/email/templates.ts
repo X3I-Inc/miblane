@@ -26,6 +26,10 @@ export interface EmailBooking {
   amountPaid?: Money | number | string;
   flightNumber?: string | null;
   meetAndGreet?: boolean;
+  luggageAssistance?: boolean;
+  travelingWithChild?: boolean;
+  boosterSeatCount?: number;
+  infantSeatCount?: number;
 }
 
 const GOLD = "#b79b64";
@@ -79,6 +83,13 @@ function rideDetails(b: EmailBooking): string {
   rows.push(["Passengers", String(b.passengers)]);
   if (b.flightNumber) rows.push(["Flight", b.flightNumber]);
   if (b.meetAndGreet) rows.push(["Meet & greet", "Included"]);
+  if (b.luggageAssistance) rows.push(["Luggage assistance", "Included"]);
+  if (b.travelingWithChild) {
+    const seats: string[] = [];
+    if (b.boosterSeatCount) seats.push(`${b.boosterSeatCount} booster`);
+    if (b.infantSeatCount) seats.push(`${b.infantSeatCount} infant`);
+    rows.push(["Traveling with a child", seats.length ? seats.join(", ") : "Yes"]);
+  }
 
   return `<table style="width:100%;border-collapse:collapse;margin:20px 0;">
     ${rows

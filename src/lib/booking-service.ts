@@ -32,6 +32,10 @@ export function toEmailBooking(
     amountPaid: toNumber(b.amountPaid),
     flightNumber: b.flightNumber,
     meetAndGreet: b.meetAndGreet,
+    luggageAssistance: b.luggageAssistance,
+    travelingWithChild: b.travelingWithChild,
+    boosterSeatCount: b.boosterSeatCount,
+    infantSeatCount: b.infantSeatCount,
   };
 }
 
