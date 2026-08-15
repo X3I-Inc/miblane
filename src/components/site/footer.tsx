@@ -63,7 +63,6 @@ export function Footer({
             <li><Link href="/about" className="hover:text-gold">About</Link></li>
             <li><Link href={firstEventHref} className="hover:text-gold">Bay Area Events</Link></li>
             <li><Link href="/contact" className="hover:text-gold">Contact</Link></li>
-            <li><Link href="/admin/login" className="hover:text-gold">Admin</Link></li>
           </ul>
         </div>
 
