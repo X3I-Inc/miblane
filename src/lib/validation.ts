@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { MIN_ADVANCE_HOURS } from "./constants";
+
+const MIN_ADVANCE_MS = MIN_ADVANCE_HOURS * 60 * 60 * 1000;
 
 export const placeSchema = z.object({
   address: z.string().min(3, "Please enter an address").max(300),
@@ -38,8 +41,8 @@ export const quoteRequestSchema = z
     message: "Please choose a valid pickup date and time",
     path: ["pickupAt"],
   })
-  .refine((d) => new Date(d.pickupAt).getTime() >= Date.now(), {
-    message: "Pickup date/time can't be in the past",
+  .refine((d) => new Date(d.pickupAt).getTime() >= Date.now() + MIN_ADVANCE_MS, {
+    message: `Bookings must be made at least ${MIN_ADVANCE_HOURS} hours in advance`,
     path: ["pickupAt"],
   })
   .refine(
@@ -103,8 +106,8 @@ export const createBookingSchema = z
     message: "Please choose a valid pickup date and time",
     path: ["pickupAt"],
   })
-  .refine((d) => new Date(d.pickupAt).getTime() >= Date.now(), {
-    message: "Pickup date/time can't be in the past",
+  .refine((d) => new Date(d.pickupAt).getTime() >= Date.now() + MIN_ADVANCE_MS, {
+    message: `Bookings must be made at least ${MIN_ADVANCE_HOURS} hours in advance`,
     path: ["pickupAt"],
   })
   .refine(
@@ -155,8 +158,8 @@ export const busQuoteRequestSchema = z
     message: "Please choose a valid pickup date and time",
     path: ["pickupAt"],
   })
-  .refine((d) => new Date(d.pickupAt).getTime() >= Date.now(), {
-    message: "Pickup date/time can't be in the past",
+  .refine((d) => new Date(d.pickupAt).getTime() >= Date.now() + MIN_ADVANCE_MS, {
+    message: `Bookings must be made at least ${MIN_ADVANCE_HOURS} hours in advance`,
     path: ["pickupAt"],
   });
 

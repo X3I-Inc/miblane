@@ -22,7 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { AIRLINES, AIRPORTS } from "@/lib/constants";
+import { AIRLINES, AIRPORTS, MIN_ADVANCE_HOURS } from "@/lib/constants";
 import {
   draftToParams,
   emptyDraft,
@@ -179,7 +179,8 @@ export function BookingWidget({
 
     const pickupMs = new Date(draft.pickupAt).getTime();
     if (Number.isNaN(pickupMs)) return setError("Please choose a valid pickup date and time.");
-    if (pickupMs < Date.now()) return setError("Pickup date/time can't be in the past.");
+    if (pickupMs < Date.now() + MIN_ADVANCE_HOURS * 60 * 60 * 1000)
+      return setError(`Bookings must be made at least ${MIN_ADVANCE_HOURS} hours in advance. Please choose a later pickup time.`);
 
     if (isRoundTrip) {
       if (!draft.returnAt || !ret.date) return setError("Please choose a return date and time.");
