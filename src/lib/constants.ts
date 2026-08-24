@@ -10,7 +10,7 @@ import {
 } from "libphonenumber-js";
 
 /** Bookings must be made at least this many hours before pickup. */
-export const MIN_ADVANCE_HOURS = 24;
+export const MIN_ADVANCE_HOURS = 6;
 
 /** Vehicle classes that belong to the charter bus lineup — everything
  * else (sedans, SUVs, sprinters) is the standard chauffeur fleet. */
