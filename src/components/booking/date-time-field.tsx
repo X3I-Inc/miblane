@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { CalendarDays, ChevronLeft, ChevronRight, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -25,15 +26,21 @@ const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
 const MONTH_FMT = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" });
 const DATE_DISPLAY_FMT = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" });
 
-/** Generic anchored popover — closes on outside click or Escape. */
+/** Generic anchored popover — closes on outside click or Escape. The panel
+ * is portaled to <body>, so "outside" must exclude both the trigger wrapper
+ * and the portaled panel itself. */
 function usePopover() {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
     const onDocClick = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (wrapRef.current?.contains(target)) return;
+      if (panelRef.current?.contains(target)) return;
+      setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
@@ -46,7 +53,7 @@ function usePopover() {
     };
   }, [open]);
 
-  return { open, setOpen, wrapRef };
+  return { open, setOpen, wrapRef, panelRef };
 }
 
 function FieldShell({
@@ -57,6 +64,7 @@ function FieldShell({
   open,
   onToggle,
   wrapRef,
+  panelRef,
   children,
 }: {
   label: string;
@@ -66,37 +74,55 @@ function FieldShell({
   open: boolean;
   onToggle: () => void;
   wrapRef: React.RefObject<HTMLDivElement | null>;
+  panelRef: React.RefObject<HTMLDivElement | null>;
   children: React.ReactNode;
 }) {
-  const panelRef = useRef<HTMLDivElement>(null);
-  const [shift, setShift] = useState(0);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const [mounted, setMounted] = useState(false);
 
-  // The panel is left-anchored to the trigger by default, which overflows
-  // the viewport on narrow phones when the trigger sits near the right
-  // edge (or the panel itself is wider than the remaining space on the
-  // left). Nudge it back on-screen with a translateX after it renders.
+  useEffect(() => setMounted(true), []);
+
+  // The panel is portaled to <body> and positioned with fixed coordinates so
+  // it can't be clipped by an ancestor's overflow-hidden (e.g. the hero
+  // section), and so it can flip above the trigger when there isn't enough
+  // room below the viewport.
   useEffect(() => {
     if (!open) {
-      setShift(0);
+      setPos(null);
       return;
     }
-    const raf = requestAnimationFrame(() => {
+    const reposition = () => {
       const wrap = wrapRef.current;
       const panel = panelRef.current;
-      if (!wrap || !panel) return;
+      if (!wrap) return;
       const margin = 8;
-      const wrapLeft = wrap.getBoundingClientRect().left;
-      const panelWidth = panel.offsetWidth;
-      let next = 0;
-      if (wrapLeft + panelWidth > window.innerWidth - margin) {
-        next = window.innerWidth - margin - (wrapLeft + panelWidth);
+      const rect = wrap.getBoundingClientRect();
+      const panelWidth = panel?.offsetWidth ?? rect.width;
+      const panelHeight = panel?.offsetHeight ?? 0;
+
+      let left = rect.left;
+      if (left + panelWidth > window.innerWidth - margin) {
+        left = window.innerWidth - margin - panelWidth;
       }
-      if (wrapLeft + next < margin) {
-        next = margin - wrapLeft;
+      if (left < margin) left = margin;
+
+      let top = rect.bottom + 6;
+      if (panelHeight && top + panelHeight > window.innerHeight - margin) {
+        const above = rect.top - 6 - panelHeight;
+        top = above >= margin ? above : Math.max(margin, window.innerHeight - margin - panelHeight);
       }
-      setShift(next);
-    });
-    return () => cancelAnimationFrame(raf);
+
+      setPos({ top, left });
+    };
+    // Runs after commit, when both the trigger and the (already-mounted)
+    // portaled panel are in the DOM, so no rAF/paint wait is needed here.
+    reposition();
+    window.addEventListener("resize", reposition);
+    window.addEventListener("scroll", reposition, true);
+    return () => {
+      window.removeEventListener("resize", reposition);
+      window.removeEventListener("scroll", reposition, true);
+    };
   }, [open, wrapRef]);
 
   return (
@@ -119,15 +145,22 @@ function FieldShell({
           </span>
         </span>
       </button>
-      {open && (
-        <div
-          ref={panelRef}
-          style={shift ? { transform: `translateX(${shift}px)` } : undefined}
-          className="absolute left-0 top-[calc(100%+6px)] z-30 rounded-xl border bg-card p-3 shadow-xl"
-        >
-          {children}
-        </div>
-      )}
+      {open && mounted &&
+        createPortal(
+          <div
+            ref={panelRef}
+            style={{
+              position: "fixed",
+              top: pos?.top ?? -9999,
+              left: pos?.left ?? -9999,
+              visibility: pos ? "visible" : "hidden",
+            }}
+            className="z-50 rounded-xl border bg-card p-3 shadow-xl"
+          >
+            {children}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
@@ -143,7 +176,7 @@ export function DateField({
   onChange: (v: string) => void;
   min?: string;
 }) {
-  const { open, setOpen, wrapRef } = usePopover();
+  const { open, setOpen, wrapRef, panelRef } = usePopover();
   const selected = parseLocalDate(value);
   const minDate = parseLocalDate(min ?? "");
   const [viewDate, setViewDate] = useState(() => selected ?? minDate ?? new Date());
@@ -172,6 +205,7 @@ export function DateField({
       open={open}
       onToggle={() => setOpen((o) => !o)}
       wrapRef={wrapRef}
+      panelRef={panelRef}
     >
       <div className="w-[260px]">
         <div className="flex items-center justify-between px-1 pb-2">
@@ -252,7 +286,7 @@ export function TimeField({
   value: string;
   onChange: (v: string) => void;
 }) {
-  const { open, setOpen, wrapRef } = usePopover();
+  const { open, setOpen, wrapRef, panelRef } = usePopover();
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -270,6 +304,7 @@ export function TimeField({
       open={open}
       onToggle={() => setOpen((o) => !o)}
       wrapRef={wrapRef}
+      panelRef={panelRef}
     >
       <div ref={listRef} className="h-56 w-32 overflow-y-auto pr-1">
         {TIME_OPTIONS.map((t) => {
