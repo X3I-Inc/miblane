@@ -851,7 +851,7 @@ export function BookFlow() {
                           {formatCurrency(g.price)}
                         </div>
                         <div className="text-[11px] text-muted-foreground">
-                          all-inclusive
+                          Price includes taxes & gratuity
                         </div>
                       </div>
                     </div>
@@ -903,38 +903,14 @@ export function BookFlow() {
                       size — no pricing or payment required to request one.
                     </p>
                   ) : (
-                    <div className="mt-4 space-y-1.5 text-sm">
-                      {selected.breakdown.lineItems.map((li) => (
-                        <div key={li.key} className="flex justify-between">
-                          <span className="text-muted-foreground">
-                            {li.label}
-                            {li.meta && (
-                              <span className="ml-1 text-xs opacity-70">({li.meta})</span>
-                            )}
-                          </span>
-                          <span>{formatCurrency(li.amount)}</span>
-                        </div>
-                      ))}
-                      <div className="flex justify-between border-t pt-2">
-                        <span className="text-muted-foreground">Subtotal</span>
-                        <span>{formatCurrency(selected.breakdown.subtotal)}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">
-                          Gratuity ({Math.round(gratuityPct * 100)}%)
-                        </span>
-                        <span>{formatCurrency(selected.breakdown.gratuity)}</span>
-                      </div>
-                      {selected.breakdown.taxes > 0 && (
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">Taxes & fees</span>
-                          <span>{formatCurrency(selected.breakdown.taxes)}</span>
-                        </div>
-                      )}
-                      <div className="flex justify-between border-t pt-2 text-base font-semibold">
+                    <div className="mt-4 text-sm">
+                      <div className="flex justify-between text-base font-semibold">
                         <span>Total</span>
                         <span>{formatCurrency(selected.breakdown.total)}</span>
                       </div>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Price includes taxes & gratuity — no hidden fees.
+                      </p>
                     </div>
                   )}
 
