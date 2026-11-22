@@ -25,7 +25,7 @@ export async function loginAction(
   });
   if (!parsed.success) return { error: "Enter a valid email and password." };
 
-  const rl = rateLimit(`login:${parsed.data.email}`, 5, 5 * 60_000);
+  const rl = rateLimit(`login:${parsed.data.email.toLowerCase()}`, 5, 5 * 60_000);
   if (!rl.success) return { error: "Too many attempts. Try again shortly." };
 
   const session = await authenticate(parsed.data.email, parsed.data.password);

@@ -8,7 +8,10 @@ export const dynamic = "force-dynamic";
 
 function authorized(req: Request): boolean {
   const secret = process.env.CRON_SECRET;
-  if (!secret) return true;
+  if (!secret) {
+    console.error("[cron] CRON_SECRET is not set; this endpoint is open to anyone");
+    return true;
+  }
   return req.headers.get("authorization") === `Bearer ${secret}`;
 }
 

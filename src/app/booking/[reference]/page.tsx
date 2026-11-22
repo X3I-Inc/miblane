@@ -23,6 +23,7 @@ import {
 import { formatCurrency, formatDateTime, toNumber } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
+export const metadata = { robots: { index: false, follow: false } };
 
 /**
  * Webhook-fallback reconciliation: if the customer returns from Stripe with a

@@ -5,6 +5,7 @@
  */
 
 import { env } from "./env";
+import { PublicError } from "./errors";
 
 export interface LatLng {
   lat: number;
@@ -15,6 +16,9 @@ export interface RouteResult {
   distanceMeters: number;
   durationSeconds: number;
   source: "google" | "estimate";
+  /** Set when the price couldn't be checked against the addresses. Staff
+   * see it before confirming; it is never sent to the customer. */
+  review?: string;
 }
 
 const EARTH_RADIUS_M = 6371000;
@@ -60,9 +64,96 @@ export async function geocode(address: string): Promise<LatLng | null> {
   return null;
 }
 
+/** How far the pin-based route may undercut the address-based one before
+ * the pins are ignored (formatted addresses can be a ZIP centroid off). */
+const PIN_TOLERANCE_METERS = 3 * 1609.344;
+const PIN_TOLERANCE_SECONDS = 10 * 60;
+
+type Lookup =
+  | { state: "ok"; route: RouteResult }
+  /** Google answered, and there is no route for this input. */
+  | { state: "rejected" }
+  /** Google didn't answer usefully: outage, quota, or key problem. */
+  | { state: "unavailable"; reason: string };
+
+async function lookupRoute(
+  origin: string,
+  dest: string,
+  key: string,
+): Promise<Lookup> {
+  const url = new URL("https://maps.googleapis.com/maps/api/distancematrix/json");
+  url.searchParams.set("origins", origin);
+  url.searchParams.set("destinations", dest);
+  url.searchParams.set("units", "imperial");
+  url.searchParams.set("departure_time", "now");
+  url.searchParams.set("key", key);
+  try {
+    const res = await fetch(url.toString(), {
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    });
+    if ([400, 413, 414].includes(res.status)) return { state: "rejected" };
+    const data = await res.json();
+    const el = data?.rows?.[0]?.elements?.[0];
+    if (el?.status === "OK") {
+      return {
+        state: "ok",
+        route: {
+          distanceMeters: el.distance.value,
+          durationSeconds: el.duration_in_traffic?.value ?? el.duration.value,
+          source: "google",
+        },
+      };
+    }
+    if (
+      el?.status ||
+      ["INVALID_REQUEST", "MAX_ELEMENTS_EXCEEDED", "MAX_DIMENSIONS_EXCEEDED"].includes(
+        data?.status,
+      )
+    ) {
+      return { state: "rejected" };
+    }
+    return { state: "unavailable", reason: String(data?.status ?? res.status) };
+  } catch {
+    return { state: "unavailable", reason: "request failed" };
+  }
+}
+
+/** "|" separates multiple places in Distance Matrix, and these prefixes
+ * switch it away from reading the text as an address. */
+function asAddress(value: string): string {
+  return value
+    .replace(/\|/g, " ")
+    .replace(/\b(place_id|enc):/gi, " ")
+    .trim();
+}
+
+/** "123 Main St, City, CA ..." geocodes to the door. Names, cities and ZIPs
+ * can land miles from the place the customer actually picked. */
+function isStreetAddress(value: string): boolean {
+  return (
+    /^\d+[A-Za-z]?(-\d+)?\s+[^,]+,/.test(value) ||
+    // also with something in front of it: "Suite 4, 1300 First St"
+    /\b\d{1,5}[A-Za-z]?\s+([\w.'’-]+\s+){1,4}(st|street|ave|avenue|rd|road|blvd|boulevard|dr|drive|ln|lane|way|ct|court|pkwy|parkway|hwy|highway)\b/i.test(
+      value,
+    )
+  );
+}
+
+/** Drops notes typed after a suggested address ("..., CA 94105, USA gate 3"). */
+function withoutTrailingNote(value: string): string {
+  return /^.*?(?:\b[A-Z]{2} \d{5}(?:-\d{4})?(?:, USA)?|, USA)/.exec(value)?.[0] ?? value;
+}
+
 /**
- * Resolve a route between two points. Uses lat/lng when provided,
- * otherwise geocodes the address strings.
+ * Resolve a route between two points.
+ *
+ * lat/lng come from the browser and can be forged, while the driver goes to
+ * the address. If the pins undercut the route between the addresses:
+ *  - street addresses are exact, so the address route is priced;
+ *  - vaguer addresses keep the pin price and are flagged for staff, because
+ *    repricing those would overcharge honest customers.
+ * When Google itself is down we estimate, flag, and keep checkout up.
  */
 export async function getRoute(
   origin: { address: string; lat?: number; lng?: number },
@@ -79,44 +170,69 @@ export async function getRoute(
       ? { lat: dest.lat, lng: dest.lng }
       : null;
 
+  const from = asAddress(origin.address);
+  const to = asAddress(dest.address);
+  if (!from || !to) throw new PublicError("Please enter both addresses.");
+
   if (key) {
-    // Prefer Distance Matrix with the raw addresses for road-accurate results
-    const url = new URL(
-      "https://maps.googleapis.com/maps/api/distancematrix/json",
-    );
-    url.searchParams.set(
-      "origins",
-      o ? `${o.lat},${o.lng}` : origin.address,
-    );
-    url.searchParams.set(
-      "destinations",
-      d ? `${d.lat},${d.lng}` : dest.address,
-    );
-    url.searchParams.set("units", "imperial");
-    url.searchParams.set("departure_time", "now");
-    url.searchParams.set("key", key);
-    try {
-      const res = await fetch(url.toString(), { cache: "no-store" });
-      const data = await res.json();
-      const el = data?.rows?.[0]?.elements?.[0];
-      if (el?.status === "OK") {
+    const [typed, byPin] = await Promise.all([
+      lookupRoute(from, to, key),
+      o || d
+        ? lookupRoute(o ? `${o.lat},${o.lng}` : from, d ? `${d.lat},${d.lng}` : to, key)
+        : null,
+    ]);
+
+    let byAddress = typed;
+    const [shortFrom, shortTo] = [withoutTrailingNote(from), withoutTrailingNote(to)];
+    if (typed.state === "rejected" && (shortFrom !== from || shortTo !== to)) {
+      byAddress = await lookupRoute(shortFrom, shortTo, key);
+    }
+
+    const pinRoute = byPin?.state === "ok" ? byPin.route : null;
+
+    if (byAddress.state === "ok") {
+      const actual = byAddress.route;
+      if (!pinRoute) return actual;
+      const pinsAgree =
+        actual.distanceMeters - pinRoute.distanceMeters <= PIN_TOLERANCE_METERS &&
+        actual.durationSeconds - pinRoute.durationSeconds <= PIN_TOLERANCE_SECONDS;
+      if (pinsAgree) return pinRoute;
+      // A side without a pin was already routed by its address.
+      if ((!o || isStreetAddress(from)) && (!d || isStreetAddress(to))) return actual;
+      const miles = (m: number) => (m / 1609.344).toFixed(1);
+      return {
+        ...pinRoute,
+        review: `Priced for ${miles(pinRoute.distanceMeters)} mi, but the written addresses are ${miles(actual.distanceMeters)} mi apart. Check the fare before confirming.`,
+      };
+    }
+
+    if (byAddress.state === "rejected") {
+      if (pinRoute && o && d) {
         return {
-          distanceMeters: el.distance.value,
-          durationSeconds:
-            el.duration_in_traffic?.value ?? el.duration.value,
-          source: "google",
+          ...pinRoute,
+          review:
+            "Google couldn't find a written address, so the fare relies on map pins sent by the browser. Check the trip before confirming.",
         };
       }
-    } catch {
-      // fall through to estimate
+      throw new PublicError(
+        "We couldn't find a route between these addresses. Please pick each address from the suggestions, or contact us for a quote.",
+      );
     }
+
+    console.error(
+      `[maps] route lookup unavailable (${byAddress.reason}); price is NOT verified against the addresses`,
+    );
+    if (pinRoute) return { ...pinRoute, review: UNVERIFIED };
   }
 
   // Ensure we have coordinates for the estimate fallback
   if (!o) o = await geocode(origin.address);
   if (!d) d = await geocode(dest.address);
-  if (o && d) return estimateRoute(o, d);
+  if (o && d) return { ...estimateRoute(o, d), review: UNVERIFIED };
 
   // Last-resort constant so the flow never hard-fails
-  return { distanceMeters: 24140, durationSeconds: 2400, source: "estimate" };
+  return { distanceMeters: 24140, durationSeconds: 2400, source: "estimate", review: UNVERIFIED };
 }
+
+const UNVERIFIED =
+  "Google Maps was unavailable, so this fare is an unverified estimate. Check the distance before confirming.";

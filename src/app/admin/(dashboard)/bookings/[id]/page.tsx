@@ -8,6 +8,8 @@ import { BookingActions } from "@/components/admin/booking-actions";
 import { Button } from "@/components/ui/button";
 import { formatCurrency, formatDateTime, toNumber } from "@/lib/utils";
 import { getDict } from "@/lib/i18n/get-lang";
+import { requirePageSession } from "@/lib/auth";
+import { getPriceReview } from "@/lib/booking-service";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +18,7 @@ export default async function BookingDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requirePageSession();
   const dict = await getDict();
   const { id } = await params;
   const [booking, drivers] = await Promise.all([
@@ -26,6 +29,7 @@ export default async function BookingDetailPage({
     prisma.driver.findMany({ where: { status: { not: "INACTIVE" } }, orderBy: { name: "asc" } }),
   ]);
   if (!booking) notFound();
+  const priceReview = getPriceReview(booking.quoteBreakdown);
 
   const field = (label: string, value: React.ReactNode) => (
     <div>
@@ -51,6 +55,11 @@ export default async function BookingDetailPage({
 
       <div className="grid gap-6 p-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
+          {priceReview && (
+            <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm font-medium text-destructive">
+              {dict.bookingDetail.priceReview} {priceReview}
+            </p>
+          )}
           {/* Trip */}
           <section className="rounded-xl border bg-card p-6">
             <h2 className="mb-4 font-medium">{dict.bookingDetail.tripDetails}</h2>
@@ -66,6 +75,16 @@ export default async function BookingDetailPage({
               {booking.flightNumber ? field(dict.bookingDetail.flight, `${booking.airline ?? ""} ${booking.flightNumber}`) : null}
               {booking.terminal ? field(dict.bookingDetail.terminal, booking.terminal) : null}
               {booking.meetAndGreet ? field(dict.bookingDetail.meetAndGreet, dict.bookingDetail.yes) : null}
+              {booking.luggageAssistance ? field(dict.bookingDetail.meetGreetAddOn, dict.bookingDetail.yes) : null}
+              {booking.travelingWithChild
+                ? field(
+                    dict.bookingDetail.childSeat,
+                    [
+                      booking.boosterSeatCount ? `${booking.boosterSeatCount} booster` : "",
+                      booking.infantSeatCount ? `${booking.infantSeatCount} infant` : "",
+                    ].filter(Boolean).join(", ") || dict.bookingDetail.yes,
+                  )
+                : null}
               {booking.isRoundTrip && booking.returnAt ? field(dict.bookingDetail.returnLabel, formatDateTime(booking.returnAt)) : null}
               {booking.event ? field(dict.bookingDetail.event, booking.event.name) : null}
               {booking.driver ? field(dict.bookingDetail.driver, `${booking.driver.name} · ${booking.driver.phone}`) : null}

@@ -3,10 +3,12 @@ import { PageHeader } from "@/components/admin/page-header";
 import { PricingManager } from "@/components/admin/pricing-manager";
 import { toNumber } from "@/lib/utils";
 import { getDict } from "@/lib/i18n/get-lang";
+import { requirePageSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminPricingPage() {
+  await requirePageSession();
   const dict = await getDict();
   const rules = await prisma.pricingRule.findMany({
     orderBy: [{ type: "asc" }, { priority: "desc" }],

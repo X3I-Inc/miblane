@@ -11,10 +11,12 @@ import { PageHeader } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { formatCurrency, formatDateTime, toNumber } from "@/lib/utils";
 import { getDict } from "@/lib/i18n/get-lang";
+import { requirePageSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminDashboard() {
+  await requirePageSession();
   const dict = await getDict();
   const now = new Date();
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);

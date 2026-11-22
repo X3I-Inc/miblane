@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createBookingSchema } from "@/lib/validation";
-import { createPendingBooking, BookingValidationError } from "@/lib/booking-service";
+import { createPendingBooking } from "@/lib/booking-service";
+import { PublicError } from "@/lib/errors";
 import { getStripe, DOLLARS_TO_CENTS } from "@/lib/stripe";
 import { env } from "@/lib/env";
 import { rateLimit, getClientIp } from "@/lib/rate-limit";
@@ -92,12 +93,12 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ url: session.url, reference: booking.reference });
   } catch (err) {
-    if (err instanceof BookingValidationError) {
+    if (err instanceof PublicError) {
       return NextResponse.json({ error: err.message }, { status: 400 });
     }
     console.error("[checkout] error", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Unable to start checkout" },
+      { error: "Unable to start checkout. Please try again or contact us." },
       { status: 500 },
     );
   }

@@ -12,6 +12,12 @@ import {
 /** Bookings must be made at least this many hours before pickup. */
 export const MIN_ADVANCE_HOURS = 6;
 
+/** Gratuity: the customer must choose a tip; it can never go below the
+ * minimum, whether picked from the presets or entered as a custom value. */
+export const MIN_GRATUITY_PCT = 0.15;
+export const MAX_GRATUITY_PCT = 1;
+export const GRATUITY_PRESETS = [0.15, 0.2, 0.25] as const;
+
 /** Vehicle classes that belong to the charter bus lineup — everything
  * else (sedans, SUVs, sprinters) is the standard chauffeur fleet. */
 export const BUS_VEHICLE_CLASSES = [
@@ -216,10 +222,25 @@ export const BOOKING_STATUS_LABELS: Record<string, string> = {
   REFUNDED: "Refunded",
 };
 
+/** "OAK" is also inside "Oakland" and "Oak St", so it needs airport evidence. */
+function looksLikeOakAirport(value: string): boolean {
+  return (
+    /\bairport\b/i.test(value) ||
+    /^\s*oak\s*$/i.test(value) ||
+    /\(oak\)/i.test(value) ||
+    /\bearhart r(oa)?d\b.*\boakland\b/i.test(value) ||
+    /\bterminal\s*[12]\b.*\boakland\b/i.test(value) ||
+    /\b(oak|oakland)\b.*\b(t[12]|terminal\s*[12]|int['’]l)\b/i.test(value) ||
+    /\b(oak|oakland)\s+(intl|international|terminal|arrivals|departures)\b/i.test(value) ||
+    /\bOAK\b(?!\s+(ST|STREET|AVE|AVENUE|RD|ROAD|DR|DRIVE|LN|LANE|BLVD|CT|COURT|WAY|GROVE|PARK|HILL)\b)/.test(value)
+  );
+}
+
 export function isAirportPlace(value: string): AirportCode | null {
   const upper = value.toUpperCase();
   for (const a of AIRPORTS) {
     if (upper.includes(a.code) || upper.includes(a.name.toUpperCase())) {
+      if (a.code === "OAK" && !looksLikeOakAirport(value)) continue;
       return a.code;
     }
   }

@@ -2,10 +2,12 @@ import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/admin/page-header";
 import { DriverManager } from "@/components/admin/driver-manager";
 import { getDict } from "@/lib/i18n/get-lang";
+import { requirePageSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminDriversPage() {
+  await requirePageSession();
   const dict = await getDict();
   const drivers = await prisma.driver.findMany({ orderBy: { name: "asc" } });
 

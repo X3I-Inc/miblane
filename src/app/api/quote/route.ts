@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { generateFleetQuotes } from "@/lib/quote";
+import { PublicError } from "@/lib/errors";
 import { placeSchema } from "@/lib/validation";
 import { rateLimit, getClientIp } from "@/lib/rate-limit";
-import { MIN_ADVANCE_HOURS } from "@/lib/constants";
+import { MIN_ADVANCE_HOURS, MIN_GRATUITY_PCT, MAX_GRATUITY_PCT } from "@/lib/constants";
 
 const MIN_ADVANCE_MS = MIN_ADVANCE_HOURS * 60 * 60 * 1000;
 
@@ -24,6 +25,7 @@ const schema = z
     travelingWithChild: z.boolean().optional(),
     eventId: z.string().optional(),
     vehicleGroup: z.enum(["STANDARD", "BUS"]).default("STANDARD"),
+    gratuityPct: z.number().min(MIN_GRATUITY_PCT).max(MAX_GRATUITY_PCT).optional(),
   })
   .refine((d) => (d.bookingType === "HOURLY" ? !!d.hours : !!d.dropoff?.address), {
     message: "Drop-off required",
@@ -86,12 +88,16 @@ export async function POST(req: Request) {
       travelingWithChild: d.travelingWithChild,
       eventId: d.eventId,
       vehicleGroup: d.vehicleGroup,
+      gratuityPct: d.gratuityPct,
     });
     return NextResponse.json(result);
   } catch (err) {
+    if (err instanceof PublicError) {
+      return NextResponse.json({ error: err.message }, { status: 422 });
+    }
     console.error("[quote] error", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Unable to generate quote" },
+      { error: "Unable to generate quote. Please try again or contact us." },
       { status: 500 },
     );
   }

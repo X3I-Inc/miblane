@@ -8,7 +8,10 @@ async function main() {
 
   // ── Admin user ──────────────────────────────────────────────
   const email = (process.env.ADMIN_EMAIL || "admin@miblane.com").toLowerCase();
-  const password = process.env.ADMIN_PASSWORD || "ChangeMe123!";
+  const password = process.env.ADMIN_PASSWORD;
+  if (!password || password === "ChangeMe123!") {
+    throw new Error("Set ADMIN_PASSWORD to a private value before seeding.");
+  }
   const passwordHash = await bcrypt.hash(password, 12);
   await prisma.user.upsert({
     where: { email },
