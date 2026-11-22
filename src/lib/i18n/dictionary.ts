@@ -3,6 +3,7 @@
  * per language, both satisfying the same Dict type so a missing key in
  * either language fails to compile.
  */
+import { priceReviewInTurkish } from "./price-review";
 
 export type Lang = "en" | "tr";
 
@@ -91,6 +92,7 @@ export interface Dict {
     meetAndGreet: string;
     meetGreetAddOn: string;
     priceReview: string;
+    priceReviewText: (text: string) => string;
     childSeat: string;
     yes: string;
     returnLabel: string;
@@ -365,6 +367,7 @@ export const dictionaries: Record<Lang, Dict> = {
       meetAndGreet: "Meet & greet",
       meetGreetAddOn: "Meet & Greet / luggage assistance",
       priceReview: "Fare check needed:",
+      priceReviewText: (text) => text,
       childSeat: "Child seat",
       yes: "Yes",
       returnLabel: "Return",
@@ -644,6 +647,7 @@ export const dictionaries: Record<Lang, Dict> = {
       meetAndGreet: "Karşılama hizmeti",
       meetGreetAddOn: "Karşılama / bagaj yardımı",
       priceReview: "Ücret kontrolü gerekli:",
+      priceReviewText: priceReviewInTurkish,
       childSeat: "Çocuk koltuğu",
       yes: "Evet",
       returnLabel: "Dönüş",

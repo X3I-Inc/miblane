@@ -57,7 +57,7 @@ export default async function BookingDetailPage({
         <div className="space-y-6 lg:col-span-2">
           {priceReview && (
             <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm font-medium text-destructive">
-              {dict.bookingDetail.priceReview} {priceReview}
+              {dict.bookingDetail.priceReview} {dict.bookingDetail.priceReviewText(priceReview)}
             </p>
           )}
           {/* Trip */}
