@@ -421,18 +421,19 @@ export function BookFlow() {
   /** Only these cost a Maps lookup. Tip, add-on and passenger changes reprice the signed quote. */
   const tripKey = useMemo(() => {
     const hourly = draft.type === "HOURLY";
-    const place = (text: string, placeId?: string) => ({
+    const place = (text: string, placeId?: string, hint?: { lat: number; lng: number }) => ({
       text,
       placeId,
+      hint: placeId ? hint : undefined,
       typed: !placeId && draft.typedPlaces ? true : undefined,
     });
     return JSON.stringify({
       bookingType: draft.type,
       vehicleGroup: draft.vehicleGroup,
-      pickup: place(draft.pickupAddress, draft.pickupPlaceId),
+      pickup: place(draft.pickupAddress, draft.pickupPlaceId, draft.pickupPin),
       dropoff:
         !hourly && draft.dropoffAddress
-          ? place(draft.dropoffAddress, draft.dropoffPlaceId)
+          ? place(draft.dropoffAddress, draft.dropoffPlaceId, draft.dropoffPin)
           : undefined,
       pickupAt: draft.pickupAt,
       returnAt: draft.type === "ROUND_TRIP" ? draft.returnAt || undefined : undefined,

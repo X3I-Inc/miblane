@@ -98,6 +98,7 @@ export interface Dict {
     meetGreetAddOn: string;
     priceReview: string;
     priceReviewText: (text: string) => string;
+    addressCheck: string;
     childSeat: string;
     yes: string;
     returnLabel: string;
@@ -378,6 +379,7 @@ export const dictionaries: Record<Lang, Dict> = {
       meetGreetAddOn: "Meet & Greet / luggage assistance",
       priceReview: "Fare check needed:",
       priceReviewText: (text) => text,
+      addressCheck: "Address check needed:",
       childSeat: "Child seat",
       yes: "Yes",
       returnLabel: "Return pickup",
@@ -663,6 +665,7 @@ export const dictionaries: Record<Lang, Dict> = {
       meetGreetAddOn: "Karşılama / bagaj yardımı",
       priceReview: "Ücret kontrolü gerekli:",
       priceReviewText: priceReviewInTurkish,
+      addressCheck: "Adres kontrolü gerekli:",
       childSeat: "Çocuk koltuğu",
       yes: "Evet",
       returnLabel: "Dönüş alışı",

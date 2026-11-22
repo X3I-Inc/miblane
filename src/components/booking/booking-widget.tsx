@@ -141,12 +141,12 @@ export function BookingWidget({
   const setPickup = (p: PlaceValue) => {
     setUnpicked(null);
     if (p.detailsFailed) setFailedPicks((picks) => [...picks, p.address]);
-    setDraft((d) => ({ ...d, pickupAddress: p.address, pickupPlaceId: p.placeId }));
+    setDraft((d) => ({ ...d, pickupAddress: p.address, pickupPlaceId: p.placeId, pickupPin: p.pin }));
   };
   const setDropoff = (p: PlaceValue) => {
     setUnpicked(null);
     if (p.detailsFailed) setFailedPicks((picks) => [...picks, p.address]);
-    setDraft((d) => ({ ...d, dropoffAddress: p.address, dropoffPlaceId: p.placeId }));
+    setDraft((d) => ({ ...d, dropoffAddress: p.address, dropoffPlaceId: p.placeId, dropoffPin: p.pin }));
   };
 
   const swap = () => {
@@ -155,8 +155,10 @@ export function BookingWidget({
       ...d,
       pickupAddress: d.dropoffAddress,
       pickupPlaceId: d.dropoffPlaceId,
+      pickupPin: d.dropoffPin,
       dropoffAddress: d.pickupAddress,
       dropoffPlaceId: d.pickupPlaceId,
+      dropoffPin: d.pickupPin,
     }));
   };
 
@@ -272,7 +274,7 @@ export function BookingWidget({
                 </span>
                 <AddressAutocomplete
                   bare
-                  value={{ address: draft.pickupAddress, placeId: draft.pickupPlaceId }}
+                  value={{ address: draft.pickupAddress, placeId: draft.pickupPlaceId, pin: draft.pickupPin }}
                   onChange={setPickup}
                   placeholder="Address, hotel, or airport"
                 />
@@ -285,7 +287,7 @@ export function BookingWidget({
                   </span>
                   <AddressAutocomplete
                     bare
-                    value={{ address: draft.dropoffAddress, placeId: draft.dropoffPlaceId }}
+                    value={{ address: draft.dropoffAddress, placeId: draft.dropoffPlaceId, pin: draft.dropoffPin }}
                     onChange={setDropoff}
                     placeholder="Address, hotel, or airport"
                   />

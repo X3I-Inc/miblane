@@ -22,8 +22,10 @@ export interface BookingDraft {
   /** Only what the box shows. The server takes each place from its ID. */
   pickupAddress: string;
   pickupPlaceId?: string;
+  pickupPin?: { lat: number; lng: number };
   dropoffAddress: string;
   dropoffPlaceId?: string;
+  dropoffPin?: { lat: number; lng: number };
   /** Suggestions weren't working, so a place without an ID was typed. */
   typedPlaces: boolean;
   /** Clock times where they happen ("2026-12-15T15:00"), with no timezone. */
@@ -65,8 +67,10 @@ export function draftToParams(d: BookingDraft): URLSearchParams {
   if (d.vehicleGroup !== "STANDARD") p.set("grp", d.vehicleGroup);
   p.set("pickup", d.pickupAddress);
   if (d.pickupPlaceId) p.set("ppid", d.pickupPlaceId);
+  if (d.pickupPin) p.set("ppin", `${d.pickupPin.lat},${d.pickupPin.lng}`);
   if (d.dropoffAddress) p.set("dropoff", d.dropoffAddress);
   if (d.dropoffPlaceId) p.set("dpid", d.dropoffPlaceId);
+  if (d.dropoffPin) p.set("dpin", `${d.dropoffPin.lat},${d.dropoffPin.lng}`);
   if (d.typedPlaces) p.set("typed", "1");
   if (d.pickupAt) p.set("at", d.pickupAt);
   if (d.returnAt) p.set("ret", d.returnAt);
@@ -92,6 +96,11 @@ export function paramsToDraft(sp: URLSearchParams): BookingDraft {
     const v = sp.get(k) ?? "";
     return WALL_TIME.test(v) ? v : "";
   };
+  const pin = (k: string) => {
+    const [lat, lng, extra] = (sp.get(k) ?? "").split(",").map(Number);
+    const valid = Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && extra === undefined;
+    return valid ? { lat, lng } : undefined;
+  };
   const type = (sp.get("type") as BookingType) || "ONE_WAY";
   const vehicleGroup: VehicleGroup = sp.get("grp") === "BUS" ? "BUS" : "STANDARD";
   return {
@@ -99,8 +108,10 @@ export function paramsToDraft(sp: URLSearchParams): BookingDraft {
     vehicleGroup,
     pickupAddress: sp.get("pickup") || "",
     pickupPlaceId: sp.get("ppid") || undefined,
+    pickupPin: pin("ppin"),
     dropoffAddress: sp.get("dropoff") || "",
     dropoffPlaceId: sp.get("dpid") || undefined,
+    dropoffPin: pin("dpin"),
     typedPlaces: sp.get("typed") === "1",
     pickupAt: wall("at"),
     returnAt: wall("ret"),

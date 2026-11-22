@@ -15,6 +15,8 @@ export interface PlaceInput {
   text: string;
   /** Suggestions weren't working, so nothing could be picked. */
   typed?: boolean;
+  /** The picked pin. Never priced unless Google is down; see RouteEnd. */
+  hint?: LatLng;
 }
 
 export type PlaceCheck = "fallback" | "typed" | "inexact" | "unverified";
@@ -24,6 +26,7 @@ export interface TripPlace {
   placeId?: string;
   address: string;
   location?: LatLng;
+  hint?: LatLng;
   /** Unknown only when Google was down. Times are San Francisco's then. */
   timeZone?: string;
   isAirport: boolean;
@@ -58,6 +61,7 @@ const LOOKUP_TIMEOUT_MS = 4000;
 
 /** Always resolvable. */
 const CONTROL_PLACE_ID = "ChIJVVVVVYx3j4ARP-3NGldc8qQ"; // SFO
+const CONTROL_TEXT = "San Francisco International Airport";
 
 const NOT_FOUND =
   "We couldn't find one of these addresses. Please pick it from the suggestions again, or contact us for a quote.";
@@ -253,8 +257,8 @@ function toTripPlace(found: FoundPlace, placeId: string, checks: PlaceCheck[]): 
     address,
     location: found.location,
     timeZone: timeZoneOf(found),
-    // Without its name, only the type shows that "55 S McDonnell Rd, ... 94128" is a hotel.
-    isAirport: !!isAirportPlace(address) && (!!found.name || !found.types.includes("lodging")),
+    // The name alone misses hotels like "Super 8 ... Oakland Airport", so use the type too.
+    isAirport: !!isAirportPlace(address) && !found.types.includes("lodging"),
     checks,
   };
 }
@@ -278,8 +282,12 @@ async function findByText(
 }
 
 /** Tells a real outage from input that upsets Google, which mustn't buy the
- * fixed estimate. */
-async function googleAnswers(key: string): Promise<boolean> {
+ * fixed estimate. It tests the kind of lookup that failed, since text lookups
+ * can be down while lookups by ID still work. */
+async function googleAnswers(key: string, failed: "id" | "text"): Promise<boolean> {
+  if (failed === "text") {
+    return (await findByText(CONTROL_TEXT, key)).state !== "unavailable";
+  }
   const controls = await Promise.all([
     placeDetails(CONTROL_PLACE_ID, key),
     geocode({ place_id: CONTROL_PLACE_ID }, key),
@@ -304,6 +312,7 @@ async function googleAnswers(key: string): Promise<boolean> {
 export async function resolvePlace(input: PlaceInput): Promise<TripPlace> {
   const unverified = (text: string): TripPlace => ({
     address: `Unverified: ${text}`.slice(0, 300),
+    hint: input.hint,
     // Only the text is left to spot an airport with.
     isAirport: !!isAirportPlace(text),
     checks: ["unverified"],
@@ -371,7 +380,9 @@ export async function resolvePlace(input: PlaceInput): Promise<TripPlace> {
     }
   }
 
-  if (await googleAnswers(key)) throw new PublicError(NOT_FOUND);
+  // With no ID, or an ID whose address then had to be located, the text lookup failed.
+  const failed = !placeId || found ? "text" : "id";
+  if (await googleAnswers(key, failed)) throw new PublicError(NOT_FOUND);
   console.error("[places] Google Maps is down; saving an unverified address");
   return unverified(found?.formatted_address ?? input.text);
 }

@@ -15,7 +15,7 @@ export const maxDuration = 30;
  * place signed, so the quote that follows doesn't pay to look it up again.
  */
 export async function POST(req: Request) {
-  if (!rateLimit(`place:${getClientIp(req.headers)}`, 30, 60_000).success) {
+  if (!rateLimit(`place:${getClientIp(req.headers)}`, 15, 60_000).success) {
     return NextResponse.json({ error: "Too many requests. Please slow down." }, { status: 429 });
   }
 

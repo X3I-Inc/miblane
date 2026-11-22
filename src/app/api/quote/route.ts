@@ -45,7 +45,7 @@ export async function POST(req: Request) {
 
   const { trip: request, quote, ...options } = parsed.data;
   // Lookups cost money, so they keep the stricter limit.
-  if (request && !rateLimit(`quote-lookup:${ip}`, 30, 60_000).success) {
+  if (request && !rateLimit(`quote-lookup:${ip}`, 10, 60_000).success) {
     return tooManyRequests();
   }
 

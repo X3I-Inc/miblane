@@ -39,7 +39,7 @@ export default async function AdminLeadsPage() {
                 <LeadStatusSelect id={l.id} status={l.status} />
               </div>
               {l.subject && <div className="mt-3 text-sm font-medium">{l.subject}</div>}
-              <p className="mt-1 text-sm text-muted-foreground">{l.message}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{dict.bookingDetail.priceReviewText(l.message).replace("Address check needed:", dict.bookingDetail.addressCheck)}</p>
             </div>
           ))}
           {leads.length === 0 && <p className="text-sm text-muted-foreground">{dict.leads.noLeads}</p>}

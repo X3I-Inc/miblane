@@ -14,6 +14,10 @@ export const placeSchema = z
       .optional(),
     text: z.string({ message: "Please enter an address" }).trim().min(3, "Please enter an address").max(300),
     typed: z.boolean().optional(),
+    /** The picked pin, only for estimates while Google is down. */
+    hint: z
+      .object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) })
+      .optional(),
     /** This place as /api/place signed it, to save a lookup. */
     resolved: z.string().max(MAX_QUOTE_LENGTH).optional(),
   })

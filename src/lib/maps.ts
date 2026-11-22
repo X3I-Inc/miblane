@@ -34,6 +34,9 @@ export function isFeatureId(placeId: string): boolean {
 interface RouteEnd {
   placeId?: string;
   location?: LatLng;
+  /** The browser's pin, only set when Google couldn't locate the place. It
+   * can be forged, so it may only raise the outage estimate, never lower it. */
+  hint?: LatLng;
 }
 
 const EARTH_RADIUS_M = 6371000;
@@ -114,7 +117,13 @@ async function lookupRoute(origin: string, dest: string, key: string): Promise<L
 export async function getRoute(origin: RouteEnd, dest: RouteEnd): Promise<RouteResult> {
   const { location: o } = origin;
   const { location: d } = dest;
-  if (!o || !d) return UNKNOWN_ROUTE;
+  if (!o || !d) {
+    const from = o ?? origin.hint;
+    const to = d ?? dest.hint;
+    if (!from || !to) return UNKNOWN_ROUTE;
+    const estimate = estimateRoute(from, to);
+    return estimate.distanceMeters > UNKNOWN_ROUTE.distanceMeters ? estimate : UNKNOWN_ROUTE;
+  }
 
   const key = env.googleMapsServerKey;
   if (!key) return estimateRoute(o, d);

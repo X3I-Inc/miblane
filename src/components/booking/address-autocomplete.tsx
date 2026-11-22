@@ -12,6 +12,8 @@ export interface PlaceValue {
   address: string;
   /** Set only by picking a suggestion. */
   placeId?: string;
+  /** Its pin, only used to estimate while Google is down. */
+  pin?: { lat: number; lng: number };
   /** A suggestion was picked, but Google didn't return its details. */
   detailsFailed?: boolean;
 }
@@ -45,9 +47,11 @@ export function AddressAutocomplete({
       }
       return;
     }
+    const at = place.geometry?.location;
     onChange({
       address: formatPlaceAddress(place) || value.address,
       placeId: place.place_id,
+      pin: at && { lat: at.lat(), lng: at.lng() },
     });
   };
 
@@ -90,7 +94,7 @@ export function AddressAutocomplete({
         ac.setOptions({ strictBounds: false });
       }}
       onPlaceChanged={handlePlaceChanged}
-      fields={["place_id", "formatted_address", "address_components", "name"]}
+      fields={["place_id", "formatted_address", "address_components", "geometry.location", "name"]}
     >
       {field}
     </Autocomplete>
