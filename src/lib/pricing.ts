@@ -108,13 +108,26 @@ function findRule(
   );
 }
 
+// Peak windows are San Francisco wall-clock times, whatever zone the server runs in.
+const PACIFIC_CLOCK = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Los_Angeles",
+  weekday: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
 function isPeak(rule: PricingRuleInput, at: Date): boolean {
   if (rule.peakStartMin == null || rule.peakEndMin == null) return false;
-  const day = at.getDay();
+  const parts = PACIFIC_CLOCK.formatToParts(at);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? "";
+  const day = WEEKDAYS.indexOf(part("weekday"));
   if (rule.daysOfWeek && rule.daysOfWeek.length > 0) {
     if (!rule.daysOfWeek.includes(day)) return false;
   }
-  const mins = at.getHours() * 60 + at.getMinutes();
+  const mins = Number(part("hour")) * 60 + Number(part("minute"));
   const { peakStartMin: s, peakEndMin: e } = rule;
   return s <= e ? mins >= s && mins < e : mins >= s || mins < e;
 }
@@ -248,8 +261,10 @@ export function calculateQuote(
   }
 
   // Peak hour multiplier (applied to running subtotal)
-  const peakRule = findRule(rules, "PEAK_HOUR_MULTIPLIER", cls);
-  if (peakRule && isPeak(peakRule, input.pickupAt)) {
+  // Match the time first so every window can apply; only one is ever charged.
+  const activeWindows = rules.filter((r) => isPeak(r, input.pickupAt));
+  const peakRule = findRule(activeWindows, "PEAK_HOUR_MULTIPLIER", cls);
+  if (peakRule) {
     const extra = round2(subtotal * (peakRule.value - 1));
     if (extra > 0) {
       lineItems.push({
