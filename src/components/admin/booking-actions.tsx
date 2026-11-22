@@ -62,9 +62,9 @@ export function BookingActions({
           <p className="text-xs text-amber-700">
             {t.bookingDetail.paymentReceivedBody}
           </p>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
-              className="flex-1 bg-emerald-700 text-white hover:bg-emerald-800"
+              className="h-auto min-h-10 flex-1 whitespace-normal bg-emerald-700 text-white hover:bg-emerald-800"
               disabled={pending}
               onClick={() =>
                 run(() => confirmPendingBooking(bookingId), t.bookingDetail.msgBookingConfirmed)
@@ -74,7 +74,7 @@ export function BookingActions({
             </Button>
             <Button
               variant="outline"
-              className="flex-1 border-destructive/40 text-destructive hover:bg-destructive/10"
+              className="h-auto min-h-10 flex-1 whitespace-normal border-destructive/40 text-destructive hover:bg-destructive/10"
               disabled={pending}
               onClick={() => {
                 if (!window.confirm(t.bookingDetail.denyConfirm(formatCurrency(amountPaid))))
