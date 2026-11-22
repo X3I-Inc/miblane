@@ -49,6 +49,7 @@ import {
   MIN_GRATUITY_PCT,
 } from "@/lib/constants";
 import { formatCurrency, formatLocalDateTime, cn } from "@/lib/utils";
+import { useIsClient } from "@/lib/use-is-client";
 
 interface LineItem {
   key: string;
@@ -297,6 +298,7 @@ export function BookFlow() {
   const router = useRouter();
   const sp = useSearchParams();
   const draft = useMemo(() => paramsToDraft(sp), [sp]);
+  const isClient = useIsClient();
   const missingTrip =
     !draft.pickupAddress.trim() ||
     !draft.pickupAt ||
@@ -715,7 +717,10 @@ export function BookFlow() {
               </div>
             )}
             <div className="flex flex-wrap gap-x-6 gap-y-1 text-muted-foreground">
-              <span>{formatLocalDateTime(draft.pickupAt)}</span>
+              {/* The width is held so the row doesn't shift when the time appears. */}
+              <span className={cn(!isClient && "min-w-[14rem]")}>
+                {isClient ? formatLocalDateTime(draft.pickupAt) : "\u00a0"}
+              </span>
               <span className="flex items-center gap-1">
                 <Users className="h-3.5 w-3.5" /> {draft.passengers}
               </span>

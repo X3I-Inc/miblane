@@ -30,6 +30,7 @@ import {
   type BookingType,
 } from "@/lib/booking-draft";
 import { cn } from "@/lib/utils";
+import { useIsClient } from "@/lib/use-is-client";
 
 const TABS: { value: BookingType; label: string }[] = [
   { value: "ONE_WAY", label: "One-way" },
@@ -125,6 +126,7 @@ export function BookingWidget({
 } = {}) {
   const router = useRouter();
   const [draft, setDraft] = useState<BookingDraft>(initialDraft ?? emptyDraft());
+  const isClient = useIsClient();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -167,8 +169,9 @@ export function BookingWidget({
   const isAirport = draft.type === "AIRPORT_TRANSFER";
   const isRoundTrip = draft.type === "ROUND_TRIP";
 
-  const pickup = splitDT(draft.pickupAt);
-  const ret = splitDT(draft.returnAt);
+  // Local wall-clock values, which only the browser knows.
+  const pickup = splitDT(isClient ? draft.pickupAt : "");
+  const ret = splitDT(isClient ? draft.returnAt : "");
 
   const submit = () => {
     setError(null);
