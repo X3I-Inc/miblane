@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   ArrowRight,
   Briefcase,
@@ -10,7 +11,7 @@ import {
   Users,
   ArrowUpDown,
 } from "lucide-react";
-import { MapsProvider } from "./maps-loader";
+import { MapsProvider, suggestionsWork } from "./maps-loader";
 import { AddressAutocomplete, type PlaceValue } from "./address-autocomplete";
 import { DateField, TimeField } from "./date-time-field";
 import { Button } from "@/components/ui/button";
@@ -128,6 +129,8 @@ export function BookingWidget({
   const [draft, setDraft] = useState<BookingDraft>(initialDraft ?? emptyDraft());
   const isClient = useIsClient();
   const [error, setError] = useState<string | null>(null);
+  /** Which address was typed but not picked. */
+  const [unpicked, setUnpicked] = useState<"pickup" | "drop-off" | null>(null);
   const [loading, setLoading] = useState(false);
 
   const set = <K extends keyof BookingDraft>(key: K, val: BookingDraft[K]) =>
@@ -149,21 +152,25 @@ export function BookingWidget({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [controlledVehicleGroup]);
 
-  const setPickup = (p: PlaceValue) =>
-    setDraft((d) => ({ ...d, pickupAddress: p.address, pickupLat: p.lat, pickupLng: p.lng }));
-  const setDropoff = (p: PlaceValue) =>
-    setDraft((d) => ({ ...d, dropoffAddress: p.address, dropoffLat: p.lat, dropoffLng: p.lng }));
+  const setPickup = (p: PlaceValue) => {
+    setUnpicked(null);
+    setDraft((d) => ({ ...d, pickupAddress: p.address, pickupPlaceId: p.placeId }));
+  };
+  const setDropoff = (p: PlaceValue) => {
+    setUnpicked(null);
+    setDraft((d) => ({ ...d, dropoffAddress: p.address, dropoffPlaceId: p.placeId }));
+  };
 
-  const swap = () =>
+  const swap = () => {
+    setUnpicked(null);
     setDraft((d) => ({
       ...d,
       pickupAddress: d.dropoffAddress,
-      pickupLat: d.dropoffLat,
-      pickupLng: d.dropoffLng,
+      pickupPlaceId: d.dropoffPlaceId,
       dropoffAddress: d.pickupAddress,
-      dropoffLat: d.pickupLat,
-      dropoffLng: d.pickupLng,
+      dropoffPlaceId: d.pickupPlaceId,
     }));
+  };
 
   const isHourly = draft.type === "HOURLY";
   const isAirport = draft.type === "AIRPORT_TRANSFER";
@@ -173,8 +180,9 @@ export function BookingWidget({
   const pickup = splitDT(isClient ? draft.pickupAt : "");
   const ret = splitDT(isClient ? draft.returnAt : "");
 
-  const submit = () => {
+  const submit = async () => {
     setError(null);
+    setUnpicked(null);
     if (!draft.pickupAddress.trim()) return setError("Please enter a pickup location.");
     if (!isHourly && !draft.dropoffAddress.trim())
       return setError("Please enter a drop-off location.");
@@ -193,7 +201,19 @@ export function BookingWidget({
     }
 
     setLoading(true);
-    router.push(`/book?${draftToParams(draft).toString()}`);
+    const pickupUnpicked = !draft.pickupPlaceId;
+    const dropoffUnpicked = !isHourly && !draft.dropoffPlaceId;
+    let typedPlaces = false;
+    if (pickupUnpicked || dropoffUnpicked) {
+      // Never pick for them: the first suggestion for "OAK" is the city, not the airport.
+      if (await suggestionsWork(pickupUnpicked ? draft.pickupAddress : draft.dropoffAddress)) {
+        setLoading(false);
+        setUnpicked(pickupUnpicked ? "pickup" : "drop-off");
+        return;
+      }
+      typedPlaces = true;
+    }
+    router.push(`/book?${draftToParams({ ...draft, typedPlaces }).toString()}`);
   };
 
   const todayStr = toDateInputValue(new Date());
@@ -243,7 +263,7 @@ export function BookingWidget({
                 </span>
                 <AddressAutocomplete
                   bare
-                  value={{ address: draft.pickupAddress, lat: draft.pickupLat, lng: draft.pickupLng }}
+                  value={{ address: draft.pickupAddress, placeId: draft.pickupPlaceId }}
                   onChange={setPickup}
                   placeholder="Address, hotel, or airport"
                 />
@@ -256,7 +276,7 @@ export function BookingWidget({
                   </span>
                   <AddressAutocomplete
                     bare
-                    value={{ address: draft.dropoffAddress, lat: draft.dropoffLat, lng: draft.dropoffLng }}
+                    value={{ address: draft.dropoffAddress, placeId: draft.dropoffPlaceId }}
                     onChange={setDropoff}
                     placeholder="Address, hotel, or airport"
                   />
@@ -348,6 +368,15 @@ export function BookingWidget({
             </div>
           )}
 
+          {unpicked && (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              Please choose the {unpicked} from the suggestions as you type. Can&apos;t find it?{" "}
+              <Link href="/contact" className="underline">
+                Request a quote
+              </Link>
+              .
+            </p>
+          )}
           {error && <p className="text-sm font-medium text-destructive">{error}</p>}
 
           <Button variant="gold" className="mt-1 h-12 w-full rounded-xl text-sm" onClick={submit} disabled={loading}>

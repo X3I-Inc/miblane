@@ -17,12 +17,13 @@ export type VehicleGroup = "STANDARD" | "BUS";
 export interface BookingDraft {
   type: BookingType;
   vehicleGroup: VehicleGroup;
+  /** Only what the box shows. The server takes each place from its ID. */
   pickupAddress: string;
-  pickupLat?: number;
-  pickupLng?: number;
+  pickupPlaceId?: string;
   dropoffAddress: string;
-  dropoffLat?: number;
-  dropoffLng?: number;
+  dropoffPlaceId?: string;
+  /** Suggestions weren't working, so a place without an ID was typed. */
+  typedPlaces: boolean;
   pickupAt: string; // ISO or datetime-local string
   returnAt: string;
   hours: number;
@@ -41,6 +42,7 @@ export function emptyDraft(): BookingDraft {
     vehicleGroup: "STANDARD",
     pickupAddress: "",
     dropoffAddress: "",
+    typedPlaces: false,
     pickupAt: "",
     returnAt: "",
     hours: 3,
@@ -59,11 +61,10 @@ export function draftToParams(d: BookingDraft): URLSearchParams {
   p.set("type", d.type);
   if (d.vehicleGroup !== "STANDARD") p.set("grp", d.vehicleGroup);
   p.set("pickup", d.pickupAddress);
-  if (d.pickupLat != null) p.set("plat", String(d.pickupLat));
-  if (d.pickupLng != null) p.set("plng", String(d.pickupLng));
+  if (d.pickupPlaceId) p.set("ppid", d.pickupPlaceId);
   if (d.dropoffAddress) p.set("dropoff", d.dropoffAddress);
-  if (d.dropoffLat != null) p.set("dlat", String(d.dropoffLat));
-  if (d.dropoffLng != null) p.set("dlng", String(d.dropoffLng));
+  if (d.dropoffPlaceId) p.set("dpid", d.dropoffPlaceId);
+  if (d.typedPlaces) p.set("typed", "1");
   if (d.pickupAt) p.set("at", d.pickupAt);
   if (d.returnAt) p.set("ret", d.returnAt);
   p.set("hours", String(d.hours));
@@ -89,11 +90,10 @@ export function paramsToDraft(sp: URLSearchParams): BookingDraft {
     type,
     vehicleGroup,
     pickupAddress: sp.get("pickup") || "",
-    pickupLat: sp.get("plat") ? Number(sp.get("plat")) : undefined,
-    pickupLng: sp.get("plng") ? Number(sp.get("plng")) : undefined,
+    pickupPlaceId: sp.get("ppid") || undefined,
     dropoffAddress: sp.get("dropoff") || "",
-    dropoffLat: sp.get("dlat") ? Number(sp.get("dlat")) : undefined,
-    dropoffLng: sp.get("dlng") ? Number(sp.get("dlng")) : undefined,
+    dropoffPlaceId: sp.get("dpid") || undefined,
+    typedPlaces: sp.get("typed") === "1",
     pickupAt: sp.get("at") || "",
     returnAt: sp.get("ret") || "",
     hours: num("hours", 3),

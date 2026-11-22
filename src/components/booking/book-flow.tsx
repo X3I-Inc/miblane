@@ -86,12 +86,48 @@ interface VehicleQuote {
   breakdown: Breakdown;
 }
 interface QuoteResponse {
+  /** The trip as the server signed it. Checkout books exactly this. */
+  quote: string;
+  expiresInMs: number;
+  pickup: { address: string };
+  dropoff?: { address: string };
   distanceMiles: number;
   durationMinutes: number;
   routeSource: string;
   isAirport: boolean;
   quotes: VehicleQuote[];
 }
+
+class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly code?: string,
+  ) {
+    super(message);
+  }
+}
+
+async function postJson<T>(url: string, body: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(json.error || "Something went wrong", json.code);
+  return json;
+}
+
+/** Why a price is being fetched again, to tell the customer. */
+type RefreshReason = "QUOTE_EXPIRED" | "PRICE_CHANGED";
+
+const REFRESH_TEXT: Record<RefreshReason, string> = {
+  QUOTE_EXPIRED: "Your quote expired, so we refreshed it.",
+  PRICE_CHANGED: "Our rates changed while you were booking.",
+};
+
+/** Refresh slightly early, so a quote doesn't expire on its way to checkout. */
+const EXPIRY_MARGIN_MS = 10_000;
 
 /** sessionStorage fallback so a trip survives even if the URL loses its
  * query params on the way back from Stripe (bfcache eviction, redirect
@@ -373,66 +409,135 @@ export function BookFlow() {
     infantSeatCount: 0,
   });
 
-  const fetchQuotes = useCallback(async () => {
-    const requestId = ++quoteRequestId.current;
-    setLoading(true);
-    setError(null);
-    setQuoteFailed(false);
-    try {
-      const res = await fetch("/api/quote", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          bookingType: draft.type,
-          pickup: {
-            address: draft.pickupAddress,
-            lat: draft.pickupLat,
-            lng: draft.pickupLng,
+  /** Only these cost a Maps lookup. Tip, add-on and passenger changes reprice the signed quote. */
+  const tripKey = useMemo(() => {
+    const hourly = draft.type === "HOURLY";
+    const place = (text: string, placeId?: string) => ({
+      text,
+      placeId,
+      typed: !placeId && draft.typedPlaces ? true : undefined,
+    });
+    return JSON.stringify({
+      bookingType: draft.type,
+      vehicleGroup: draft.vehicleGroup,
+      pickup: place(draft.pickupAddress, draft.pickupPlaceId),
+      dropoff:
+        !hourly && draft.dropoffAddress
+          ? place(draft.dropoffAddress, draft.dropoffPlaceId)
+          : undefined,
+      pickupAt: draft.pickupAt,
+      returnAt: draft.type === "ROUND_TRIP" ? draft.returnAt || undefined : undefined,
+      hours: hourly ? draft.hours : undefined,
+      eventId: draft.eventId || undefined,
+    });
+  }, [draft]);
+
+  const optionsKey = JSON.stringify({
+    passengers: draft.passengers,
+    luggage: draft.luggage,
+    meetAndGreet: form.meetAndGreet,
+    luggageAssistance: form.luggageAssistance,
+    travelingWithChild: form.travelingWithChild,
+    gratuityPct,
+  });
+
+  /** The current trip's quote, shared while in flight so a quick tip change waits for it. */
+  const heldQuote = useRef<{
+    key: string;
+    ready: Promise<QuoteResponse>;
+    expiresAt: number;
+  } | null>(null);
+  /** What the customer last saw, to tell them if a refresh changes it. */
+  const shown = useRef<{ id: string; total: number } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const fetchQuotes = useCallback(
+    async (refresh?: RefreshReason) => {
+      const requestId = ++quoteRequestId.current;
+      const before = shown.current;
+      setLoading(true);
+      setError(null);
+      setNotice(null);
+      setQuoteFailed(false);
+
+      const options = JSON.parse(optionsKey);
+      const lookUp = () => {
+        const ready = postJson<QuoteResponse>("/api/quote", {
+          trip: JSON.parse(tripKey),
+          ...options,
+        });
+        const held = { key: tripKey, ready, expiresAt: Infinity };
+        heldQuote.current = held;
+        ready.then(
+          (json) => {
+            held.expiresAt = Date.now() + json.expiresInMs - EXPIRY_MARGIN_MS;
           },
-          dropoff: draft.dropoffAddress
-            ? {
-                address: draft.dropoffAddress,
-                lat: draft.dropoffLat,
-                lng: draft.dropoffLng,
-              }
-            : undefined,
-          pickupAt: draft.pickupAt,
-          hours: draft.hours,
-          passengers: draft.passengers,
-          luggage: draft.luggage,
-          meetAndGreet: form.meetAndGreet,
-          luggageAssistance: form.luggageAssistance,
-          travelingWithChild: form.travelingWithChild,
-          eventId: draft.eventId || undefined,
-          vehicleGroup: draft.vehicleGroup,
-          gratuityPct,
-        }),
-      });
-      const json = await res.json();
-      if (requestId !== quoteRequestId.current) return;
-      if (!res.ok) throw new Error(json.error || "Unable to fetch quote");
-      setData(json);
-      setSelectedId((cur) => {
-        const curStillValid = cur
-          ? json.quotes.find(
-              (q: VehicleQuote) => q.vehicle.id === cur && q.vehicle.fitsRequest,
-            )
-          : null;
-        if (curStillValid) return cur;
-        const firstFitting = json.quotes.find(
-          (q: VehicleQuote) => q.vehicle.fitsRequest,
+          () => {
+            if (heldQuote.current === held) heldQuote.current = null;
+          },
         );
-        return firstFitting?.vehicle.id ?? json.quotes[0]?.vehicle.id ?? null;
-      });
-    } catch (e) {
-      if (requestId !== quoteRequestId.current) return;
-      setQuoteFailed(true);
-      setError(e instanceof Error ? e.message : "Something went wrong");
-    } finally {
-      if (requestId === quoteRequestId.current) setLoading(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft, gratuityPct, form.meetAndGreet, form.luggageAssistance, form.travelingWithChild]);
+        return ready;
+      };
+
+      try {
+        let reason = refresh;
+        let json: QuoteResponse;
+        const held = heldQuote.current;
+        if (held?.key !== tripKey || refresh === "QUOTE_EXPIRED") {
+          json = await lookUp();
+        } else if (held.expiresAt <= Date.now()) {
+          reason = "QUOTE_EXPIRED";
+          json = await lookUp();
+        } else {
+          const { quote } = await held.ready;
+          if (requestId !== quoteRequestId.current) return;
+          try {
+            json = await postJson<QuoteResponse>("/api/quote", { quote, ...options });
+          } catch (e) {
+            if (!(e instanceof ApiError && e.code === "QUOTE_EXPIRED")) throw e;
+            if (requestId !== quoteRequestId.current) return;
+            reason = "QUOTE_EXPIRED";
+            json = await lookUp();
+          }
+        }
+        if (requestId !== quoteRequestId.current) return;
+
+        if (reason) {
+          const after = json.quotes.find((q) => q.vehicle.id === before?.id);
+          // Only a refresh on its own keeps the same options, so only then do totals compare.
+          const change =
+            draft.vehicleGroup === "BUS"
+              ? "Please send your request again."
+              : !refresh || !before || !after
+                ? "Please check the new total before paying."
+                : after.breakdown.total === before.total
+                  ? "The total is the same."
+                  : `The total changed from ${formatCurrency(before.total)} to ${formatCurrency(after.breakdown.total)}. Please check it before paying.`;
+          setNotice(`${REFRESH_TEXT[reason]} ${change}`);
+        }
+        setData(json);
+        setSelectedId((cur) => {
+          const curStillValid = cur
+            ? json.quotes.find(
+                (q: VehicleQuote) => q.vehicle.id === cur && q.vehicle.fitsRequest,
+              )
+            : null;
+          if (curStillValid) return cur;
+          const firstFitting = json.quotes.find(
+            (q: VehicleQuote) => q.vehicle.fitsRequest,
+          );
+          return firstFitting?.vehicle.id ?? json.quotes[0]?.vehicle.id ?? null;
+        });
+      } catch (e) {
+        if (requestId !== quoteRequestId.current) return;
+        setQuoteFailed(true);
+        setError(e instanceof Error ? e.message : "Something went wrong");
+      } finally {
+        if (requestId === quoteRequestId.current) setLoading(false);
+      }
+    },
+    [tripKey, optionsKey, draft.vehicleGroup],
+  );
 
   useEffect(() => {
     if (missingTrip) {
@@ -473,6 +578,19 @@ export function BookFlow() {
   }, [missingTrip]);
 
   const selected = data?.quotes.find((q) => q.vehicle.id === selectedId) ?? null;
+  shown.current = selected
+    ? { id: selected.vehicle.id, total: selected.breakdown.total }
+    : null;
+
+  const quoteExpired = () => (heldQuote.current?.expiresAt ?? 0) <= Date.now();
+
+  /** Fetches and shows the new price. Paying always takes another click. */
+  const refreshIfStale = (e: unknown): boolean => {
+    const code = e instanceof ApiError ? e.code : undefined;
+    if (code !== "QUOTE_EXPIRED" && code !== "PRICE_CHANGED") return false;
+    fetchQuotes(code);
+    return true;
+  };
 
   /** Standard (non-bus) vehicles grouped one card per vehicleClass instead
    * of one per individual vehicle — Premium Sedan, Premium SUV, First
@@ -538,55 +656,39 @@ export function BookFlow() {
       setError(`Please choose a tip (minimum ${MIN_GRATUITY_PCT * 100}%).`);
       return;
     }
+    if (!data) return;
+    if (quoteExpired()) {
+      fetchQuotes("QUOTE_EXPIRED");
+      return;
+    }
     setSubmitting(true);
     try {
-      const res = await fetch("/api/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          bookingType: draft.type,
-          vehicleId: selected.vehicle.id,
-          pickup: {
-            address: draft.pickupAddress,
-            lat: draft.pickupLat,
-            lng: draft.pickupLng,
-          },
-          dropoff: draft.dropoffAddress
-            ? {
-                address: draft.dropoffAddress,
-                lat: draft.dropoffLat,
-                lng: draft.dropoffLng,
-              }
-            : undefined,
-          pickupAt: draft.pickupAt,
-          hours: draft.type === "HOURLY" ? draft.hours : undefined,
-          isRoundTrip: draft.type === "ROUND_TRIP",
-          returnAt: draft.returnAt || undefined,
-          flightNumber: form.flightNumber || undefined,
-          airline: form.airline || undefined,
-          terminal: form.terminal || undefined,
-          meetAndGreet: form.meetAndGreet,
-          luggageAssistance: form.luggageAssistance,
-          travelingWithChild: form.travelingWithChild,
-          boosterSeatCount: form.boosterSeatCount,
-          infantSeatCount: form.infantSeatCount,
-          passengers: draft.passengers,
-          luggage: draft.luggage,
-          specialRequests: form.specialRequests || undefined,
-          eventId: draft.eventId || undefined,
-          customerName: form.customerName,
-          customerEmail: form.customerEmail,
-          customerPhone: fullPhone,
-          paymentType,
-          gratuityPct: selectedTipPct,
-        }),
+      const json = await postJson<{ url: string }>("/api/checkout", {
+        quote: data.quote,
+        vehicleId: selected.vehicle.id,
+        expectedTotal: selected.breakdown.total,
+        flightNumber: form.flightNumber || undefined,
+        airline: form.airline || undefined,
+        terminal: form.terminal || undefined,
+        meetAndGreet: form.meetAndGreet,
+        luggageAssistance: form.luggageAssistance,
+        travelingWithChild: form.travelingWithChild,
+        boosterSeatCount: form.boosterSeatCount,
+        infantSeatCount: form.infantSeatCount,
+        passengers: draft.passengers,
+        luggage: draft.luggage,
+        specialRequests: form.specialRequests || undefined,
+        customerName: form.customerName,
+        customerEmail: form.customerEmail,
+        customerPhone: fullPhone,
+        paymentType,
+        gratuityPct: selectedTipPct,
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Unable to start checkout");
       window.location.href = json.url;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Checkout failed");
       setSubmitting(false);
+      if (refreshIfStale(e)) return;
+      setError(e instanceof Error ? e.message : "Checkout failed");
     }
   };
 
@@ -599,43 +701,27 @@ export function BookFlow() {
       setError("Please complete your name, email, and phone.");
       return;
     }
+    if (!data) return;
+    if (quoteExpired()) {
+      fetchQuotes("QUOTE_EXPIRED");
+      return;
+    }
     setSubmitting(true);
     try {
-      const res = await fetch("/api/bus-quote", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          bookingType: draft.type,
-          vehicleId: selected.vehicle.id,
-          pickup: {
-            address: draft.pickupAddress,
-            lat: draft.pickupLat,
-            lng: draft.pickupLng,
-          },
-          dropoff: draft.dropoffAddress
-            ? {
-                address: draft.dropoffAddress,
-                lat: draft.dropoffLat,
-                lng: draft.dropoffLng,
-              }
-            : undefined,
-          pickupAt: draft.pickupAt,
-          hours: draft.type === "HOURLY" ? draft.hours : undefined,
-          isRoundTrip: draft.type === "ROUND_TRIP",
-          returnAt: draft.returnAt || undefined,
-          passengers: draft.passengers,
-          luggage: draft.luggage,
-          specialRequests: form.specialRequests || undefined,
-          estimatedTotal: selected.breakdown.total,
-          customerName: form.customerName,
-          customerEmail: form.customerEmail,
-          customerPhone: fullPhone,
-        }),
+      await postJson("/api/bus-quote", {
+        quote: data.quote,
+        vehicleId: selected.vehicle.id,
+        meetAndGreet: form.meetAndGreet,
+        passengers: draft.passengers,
+        luggage: draft.luggage,
+        specialRequests: form.specialRequests || undefined,
+        customerName: form.customerName,
+        customerEmail: form.customerEmail,
+        customerPhone: fullPhone,
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Unable to submit quote request");
       setQuoteSubmitted(true);
     } catch (e) {
+      if (refreshIfStale(e)) return;
       setError(e instanceof Error ? e.message : "Quote request failed");
     } finally {
       setSubmitting(false);
@@ -704,15 +790,15 @@ export function BookFlow() {
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
               <div>
                 <div className="text-xs text-muted-foreground">Pickup</div>
-                <div className="font-medium [overflow-wrap:anywhere]">{draft.pickupAddress}</div>
+                <div className="font-medium [overflow-wrap:anywhere]">{data?.pickup.address ?? (loading ? "…" : draft.pickupAddress)}</div>
               </div>
             </div>
-            {draft.dropoffAddress && (
+            {draft.type !== "HOURLY" && draft.dropoffAddress && (
               <div className="flex gap-3">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
                 <div>
                   <div className="text-xs text-muted-foreground">Drop-off</div>
-                  <div className="font-medium [overflow-wrap:anywhere]">{draft.dropoffAddress}</div>
+                  <div className="font-medium [overflow-wrap:anywhere]">{data?.dropoff?.address ?? (loading ? "…" : draft.dropoffAddress)}</div>
                 </div>
               </div>
             )}
@@ -752,6 +838,19 @@ export function BookFlow() {
         {error && !loading && (
           <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">
             {error}
+            {!data && (
+              <div className="mt-2 flex flex-wrap gap-x-4 font-semibold">
+                <Link href={`/?${sp.toString()}#book`} className="underline">
+                  Edit trip details
+                </Link>
+                <button type="button" className="underline" onClick={() => fetchQuotes()}>
+                  Try again
+                </button>
+                <Link href="/contact" className="underline">
+                  Request a quote
+                </Link>
+              </div>
+            )}
           </div>
         )}
 
@@ -1257,9 +1356,14 @@ export function BookFlow() {
                 </div>
               </div>
 
-              {quoteFailed && !loading && !isBusQuote && (
-                <Button type="button" variant="outline" className="mt-3 w-full" onClick={fetchQuotes}>
-                  Retry price
+              {notice && !loading && (
+                <p role="status" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
+                  {notice}
+                </p>
+              )}
+              {quoteFailed && !loading && (
+                <Button type="button" variant="outline" className="mt-3 w-full" onClick={() => fetchQuotes()}>
+                  {isBusQuote ? "Try again" : "Retry price"}
                 </Button>
               )}
               {error && !submitting && (
@@ -1274,7 +1378,8 @@ export function BookFlow() {
                 disabled={
                   submitting ||
                   loading ||
-                  (!isBusQuote && (selectedTipPct === null || tipPending || quoteFailed))
+                  quoteFailed ||
+                  (!isBusQuote && (selectedTipPct === null || tipPending))
                 }
               >
                 {submitting ? (

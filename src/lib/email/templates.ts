@@ -268,6 +268,8 @@ export interface BusQuoteEmailData {
   luggage: number;
   specialRequests?: string | null;
   estimatedTotal?: number | null;
+  /** Staff-only; only the admin email renders it. */
+  addressReview?: string;
 }
 
 function busQuoteDetails(q: BusQuoteEmailData, forStaff = false): string {
@@ -283,8 +285,8 @@ function busQuoteDetails(q: BusQuoteEmailData, forStaff = false): string {
   rows.push(["Passengers", String(q.passengers)]);
   rows.push(["Luggage", String(q.luggage)]);
   if (q.estimatedTotal != null) {
-    // The figure comes from the customer's browser, so staff shouldn't quote from it.
-    const label = forStaff ? "Estimated fare (unverified)" : "Estimated fare";
+    // Buses aren't routed, so staff shouldn't quote from this figure.
+    const label = forStaff ? "Estimated fare (distance not included)" : "Estimated fare";
     rows.push([label, formatCurrency(q.estimatedTotal)]);
   }
 
@@ -302,6 +304,7 @@ function busQuoteDetails(q: BusQuoteEmailData, forStaff = false): string {
 export function busQuoteAdminEmail(q: BusQuoteEmailData) {
   const body = `
     ${heading("New charter bus quote request")}
+    ${q.addressReview ? `<p style="color:#b91c1c;font-size:14px;font-weight:600;">Address check needed: ${esc(q.addressReview)}</p>` : ""}
     ${busQuoteDetails(q, true)}
     <p style="font-size:14px;">Customer: <strong>${esc(q.customerName)}</strong> · ${esc(q.customerEmail)} · ${esc(q.customerPhone)}</p>
     ${q.specialRequests ? `<div style="background:#faf8f3;border:1px solid #eee;border-radius:8px;padding:16px;color:#333;line-height:1.6;margin-top:12px;">${esc(q.specialRequests)}</div>` : ""}

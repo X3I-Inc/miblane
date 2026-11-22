@@ -1,10 +1,11 @@
 import "server-only";
 import { prisma } from "./prisma";
 import { generateQuote } from "./quote";
+import { getTripReview, readTripQuote } from "./trip-quote";
 import { generateReference, round2, toNumber } from "./utils";
 import { sendEmail } from "./email/send";
-import { BUS_VEHICLE_CLASSES, getVehicleCategoryLabel } from "./constants";
-import { PublicError } from "./errors";
+import { getVehicleCategoryLabel, MIN_ADVANCE_HOURS } from "./constants";
+import { PublicError, StaleQuoteError } from "./errors";
 import type { EmailBooking } from "./email/templates";
 import type { CreateBookingInput } from "./validation";
 import type { Booking, Vehicle } from "@prisma/client";
@@ -54,80 +55,87 @@ export function getPriceReview(breakdown: unknown): string | undefined {
 }
 
 /**
- * Recompute the authoritative quote server-side and persist a booking in
+ * Price the signed quote server-side and persist a booking in
  * AWAITING_PAYMENT. Returns the booking + the amount to charge now.
+ * Makes no Maps lookups and takes nothing about the trip from the browser.
  */
 export async function createPendingBooking(input: CreateBookingInput) {
-  const pickupAt = new Date(input.pickupAt);
-  if (Number.isNaN(pickupAt.getTime())) throw new Error("Invalid pickup date");
-
-  const quote = await generateQuote({
-    bookingType: input.bookingType,
-    vehicleId: input.vehicleId,
-    pickup: input.pickup,
-    dropoff: input.dropoff,
-    pickupAt,
-    hours: input.hours,
-    isRoundTrip: input.isRoundTrip,
-    meetAndGreet: input.meetAndGreet,
-    luggageAssistance: input.luggageAssistance,
-    travelingWithChild: input.travelingWithChild,
-    eventId: input.eventId,
-    gratuityPct: input.gratuityPct,
-  });
-
-  if ((BUS_VEHICLE_CLASSES as readonly string[]).includes(quote.vehicle.vehicleClass)) {
+  const { trip } = readTripQuote(input.quote);
+  // Buses are quote-only, and their quotes have no route to price.
+  if (trip.vehicleGroup === "BUS") {
     throw new BookingValidationError(
       "Charter buses are booked by quote — please send a quote request instead.",
     );
   }
 
-  // The /book UI already disables over-capacity vehicles, but that's
-  // cosmetic — this endpoint can be hit directly, so capacity has to be
-  // enforced here too, not just trusted from the client.
-  if (input.passengers > quote.vehicle.passengers) {
+  const pickupAt = new Date(trip.pickupAt);
+  // A quote can outlive the booking cutoff by up to its half hour.
+  if (pickupAt.getTime() < Date.now() + MIN_ADVANCE_HOURS * 60 * 60 * 1000) {
     throw new BookingValidationError(
-      `This vehicle seats up to ${quote.vehicle.passengers} passengers — please choose a larger vehicle.`,
-    );
-  }
-  if (input.luggage > quote.vehicle.luggage) {
-    throw new BookingValidationError(
-      `This vehicle holds up to ${quote.vehicle.luggage} bags — please choose a larger vehicle.`,
+      `Bookings must be made at least ${MIN_ADVANCE_HOURS} hours in advance`,
     );
   }
 
-  const { breakdown } = quote;
+  const { vehicle, breakdown } = await generateQuote(trip, input.vehicleId, {
+    meetAndGreet: input.meetAndGreet,
+    luggageAssistance: input.luggageAssistance,
+    travelingWithChild: input.travelingWithChild,
+    gratuityPct: input.gratuityPct,
+  });
+
+  // The /book UI already disables over-capacity vehicles, but that's
+  // cosmetic — this endpoint can be hit directly, so capacity has to be
+  // enforced here too, not just trusted from the client.
+  if (input.passengers > vehicle.passengers) {
+    throw new BookingValidationError(
+      `This vehicle seats up to ${vehicle.passengers} passengers — please choose a larger vehicle.`,
+    );
+  }
+  if (input.luggage > vehicle.luggage) {
+    throw new BookingValidationError(
+      `This vehicle holds up to ${vehicle.luggage} bags — please choose a larger vehicle.`,
+    );
+  }
+
+  // Rates can change while a quote is open, and nobody pays a total they weren't shown.
+  if (round2(input.expectedTotal) !== breakdown.total) {
+    throw new StaleQuoteError(
+      "PRICE_CHANGED",
+      "The price changed. Please check the new total before paying.",
+    );
+  }
+
   const chargeNow =
     input.paymentType === "DEPOSIT" ? breakdown.depositAmount : breakdown.total;
 
   // The return leg is priced from bookingType, so store it from the same field.
-  const isRoundTrip = input.bookingType === "ROUND_TRIP";
+  const isRoundTrip = trip.bookingType === "ROUND_TRIP";
 
   const booking = await prisma.booking.create({
     data: {
       reference: generateReference(),
-      type: input.bookingType,
+      type: trip.bookingType,
       status: "AWAITING_PAYMENT",
 
       customerName: input.customerName,
       customerEmail: input.customerEmail.toLowerCase().trim(),
       customerPhone: input.customerPhone,
 
-      pickupAddress: input.pickup.address,
-      pickupLat: input.pickup.lat,
-      pickupLng: input.pickup.lng,
-      dropoffAddress: input.dropoff?.address ?? null,
-      dropoffLat: input.dropoff?.lat,
-      dropoffLng: input.dropoff?.lng,
+      pickupAddress: trip.pickup.address,
+      pickupLat: trip.pickup.location?.lat,
+      pickupLng: trip.pickup.location?.lng,
+      dropoffAddress: trip.dropoff?.address ?? null,
+      dropoffLat: trip.dropoff?.location?.lat,
+      dropoffLng: trip.dropoff?.location?.lng,
 
-      distanceMeters: quote.distanceMeters || null,
-      durationSeconds: quote.durationSeconds || null,
+      distanceMeters: trip.distanceMeters || null,
+      durationSeconds: trip.durationSeconds || null,
 
       pickupAt,
-      hours: input.bookingType === "HOURLY" ? input.hours : null,
+      hours: trip.hours ?? null,
 
       isRoundTrip,
-      returnAt: isRoundTrip && input.returnAt ? new Date(input.returnAt) : null,
+      returnAt: isRoundTrip && trip.returnAt ? new Date(trip.returnAt) : null,
 
       flightNumber: input.flightNumber,
       airline: input.airline,
@@ -144,7 +152,7 @@ export async function createPendingBooking(input: CreateBookingInput) {
       specialRequests: input.specialRequests,
 
       currency: breakdown.currency,
-      quoteBreakdown: { ...breakdown, priceReview: quote.priceReview } as object,
+      quoteBreakdown: { ...breakdown, priceReview: getTripReview(trip) } as object,
       subtotal: breakdown.subtotal,
       gratuity: breakdown.gratuity,
       taxes: breakdown.taxes,
@@ -153,7 +161,7 @@ export async function createPendingBooking(input: CreateBookingInput) {
       amountPaid: 0,
 
       vehicleId: input.vehicleId,
-      eventId: input.eventId || null,
+      eventId: trip.eventId ?? null,
 
       payments: {
         create: {

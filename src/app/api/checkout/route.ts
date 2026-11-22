@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createBookingSchema } from "@/lib/validation";
 import { createPendingBooking } from "@/lib/booking-service";
-import { PublicError } from "@/lib/errors";
+import { PublicError, StaleQuoteError } from "@/lib/errors";
 import { getStripe, DOLLARS_TO_CENTS } from "@/lib/stripe";
 import { env } from "@/lib/env";
 import { rateLimit, getClientIp } from "@/lib/rate-limit";
@@ -93,6 +93,9 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ url: session.url, reference: booking.reference });
   } catch (err) {
+    if (err instanceof StaleQuoteError) {
+      return NextResponse.json({ error: err.message, code: err.code }, { status: 409 });
+    }
     if (err instanceof PublicError) {
       return NextResponse.json({ error: err.message }, { status: 400 });
     }

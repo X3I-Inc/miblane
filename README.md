@@ -58,7 +58,7 @@ Fill in `.env`:
 | `STRIPE_SECRET_KEY` / `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Stripe API keys |
 | `STRIPE_WEBHOOK_SECRET` | From `stripe listen` or the dashboard |
 | `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | Places + Maps JS (referrer-restricted) |
-| `GOOGLE_MAPS_SERVER_API_KEY` | Distance Matrix + Geocoding (IP-restricted) |
+| `GOOGLE_MAPS_SERVER_API_KEY` | Places API (New) + Distance Matrix + Geocoding (IP-restricted) |
 | `RESEND_API_KEY` / `EMAIL_FROM` / `EMAIL_ADMIN_NOTIFICATIONS` | Email |
 
 > The app degrades gracefully in dev: without a Maps key, quotes fall back to a

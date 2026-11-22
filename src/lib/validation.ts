@@ -1,13 +1,23 @@
 import { z } from "zod";
 import { MIN_ADVANCE_HOURS, MIN_GRATUITY_PCT, MAX_GRATUITY_PCT } from "./constants";
 
+/** Matches MAX_TOKEN_LENGTH, which is server-only. */
+const MAX_QUOTE_LENGTH = 12_000;
 const MIN_ADVANCE_MS = MIN_ADVANCE_HOURS * 60 * 60 * 1000;
 
-export const placeSchema = z.object({
-  address: z.string().min(3, "Please enter an address").max(300),
-  lat: z.number().optional(),
-  lng: z.number().optional(),
-});
+/** A place from the browser. Only the ID counts; see PlaceInput. */
+export const placeSchema = z
+  .object({
+    placeId: z
+      .string()
+      .regex(/^[A-Za-z0-9_+=/-]{10,1000}$/, "Please pick the address from the suggestions again")
+      .optional(),
+    text: z.string({ message: "Please enter an address" }).trim().min(3, "Please enter an address").max(300),
+    typed: z.boolean().optional(),
+  })
+  .refine((p) => !!p.placeId || p.typed === true, {
+    message: "Please pick each address from the suggestions",
+  });
 
 export const bookingTypeSchema = z.enum([
   "ONE_WAY",
@@ -16,27 +26,22 @@ export const bookingTypeSchema = z.enum([
   "AIRPORT_TRANSFER",
 ]);
 
-/** Quote request coming from the booking widget. */
-export const quoteRequestSchema = z
+/** The part of a quote request that costs Google lookups. */
+export const tripRequestSchema = z
   .object({
     bookingType: bookingTypeSchema,
+    vehicleGroup: z.enum(["STANDARD", "BUS"]).default("STANDARD"),
     pickup: placeSchema,
     dropoff: placeSchema.optional(),
-    pickupAt: z.string().datetime({ offset: true }).or(z.string().min(1)),
-    hours: z.number().int().min(1).max(24).optional(),
-    vehicleId: z.string().min(1).optional(),
-    passengers: z.number().int().min(1).max(60).default(1),
-    luggage: z.number().int().min(0).max(30).default(0),
-    isRoundTrip: z.boolean().default(false),
+    pickupAt: z.string().min(1, "Pickup date/time is required"),
     returnAt: z.string().optional(),
-    meetAndGreet: z.boolean().default(false),
-    eventId: z.string().optional(),
+    hours: z.number().int().min(1).max(24).optional(),
+    eventId: z.string().max(64).optional(),
   })
-  .refine(
-    (d) =>
-      d.bookingType === "HOURLY" ? !!d.hours : !!d.dropoff?.address,
-    { message: "Drop-off is required for this booking type", path: ["dropoff"] },
-  )
+  .refine((d) => (d.bookingType === "HOURLY" ? !!d.hours : !!d.dropoff), {
+    message: "Drop-off is required for this booking type",
+    path: ["dropoff"],
+  })
   .refine((d) => !Number.isNaN(new Date(d.pickupAt).getTime()), {
     message: "Please choose a valid pickup date and time",
     path: ["pickupAt"],
@@ -44,81 +49,10 @@ export const quoteRequestSchema = z
   .refine((d) => new Date(d.pickupAt).getTime() >= Date.now() + MIN_ADVANCE_MS, {
     message: `Bookings must be made at least ${MIN_ADVANCE_HOURS} hours in advance`,
     path: ["pickupAt"],
-  })
-  .refine(
-    (d) =>
-      d.isRoundTrip && d.returnAt
-        ? new Date(d.returnAt).getTime() > new Date(d.pickupAt).getTime()
-        : true,
-    { message: "Return date/time must be after pickup", path: ["returnAt"] },
-  );
-
-export type QuoteRequest = z.infer<typeof quoteRequestSchema>;
-
-/** Full booking creation (checkout). */
-export const createBookingSchema = z
-  .object({
-    bookingType: bookingTypeSchema,
-    vehicleId: z.string().min(1, "Please select a vehicle"),
-
-    pickup: placeSchema,
-    dropoff: placeSchema.optional(),
-    pickupAt: z.string().min(1, "Pickup date/time is required"),
-    hours: z.number().int().min(1).max(24).optional(),
-
-    isRoundTrip: z.boolean().default(false),
-    returnAt: z.string().optional(),
-
-    flightNumber: z.string().max(12).optional(),
-    airline: z.string().max(60).optional(),
-    terminal: z.string().max(60).optional(),
-    meetAndGreet: z.boolean().default(false),
-    luggageAssistance: z.boolean().default(false),
-    travelingWithChild: z.boolean().default(false),
-    boosterSeatCount: z.number().int().min(0).max(10).default(0),
-    infantSeatCount: z.number().int().min(0).max(10).default(0),
-
-    passengers: z.number().int().min(1).max(60),
-    luggage: z.number().int().min(0).max(30),
-    specialRequests: z.string().max(1000).optional(),
-
-    eventId: z.string().optional(),
-
-    customerName: z.string().min(2, "Name is required").max(120),
-    customerEmail: z.string().email("Valid email required"),
-    customerPhone: z.string().min(7, "Valid phone required").max(30),
-
-    // DEPOSIT still exists for older bookings, but can't be bought any more.
-    paymentType: z
-      .enum(["DEPOSIT", "FULL"])
-      .refine((v): boolean => v === "FULL", "Full payment is required")
-      .default("FULL"),
-
-    gratuityPct: z
-      .number({ message: "Please choose a tip (refresh the page if you don't see tip options)" })
-      .min(MIN_GRATUITY_PCT, `Tip must be at least ${MIN_GRATUITY_PCT * 100}%`)
-      .max(MAX_GRATUITY_PCT, "Tip is too high"),
-  })
-  .refine(
-    (d) => (d.bookingType === "HOURLY" ? !!d.hours : !!d.dropoff?.address),
-    { message: "Drop-off is required", path: ["dropoff"] },
-  )
-  // Price follows bookingType, so the return leg has to follow it too.
-  .refine((d) => !d.isRoundTrip || d.bookingType === "ROUND_TRIP", {
-    message: "Please choose Round Trip to book a return",
-    path: ["isRoundTrip"],
   })
   .refine((d) => (d.bookingType === "ROUND_TRIP" ? !!d.returnAt : true), {
     message: "Return date/time is required for round trips",
     path: ["returnAt"],
-  })
-  .refine((d) => !Number.isNaN(new Date(d.pickupAt).getTime()), {
-    message: "Please choose a valid pickup date and time",
-    path: ["pickupAt"],
-  })
-  .refine((d) => new Date(d.pickupAt).getTime() >= Date.now() + MIN_ADVANCE_MS, {
-    message: `Bookings must be made at least ${MIN_ADVANCE_HOURS} hours in advance`,
-    path: ["pickupAt"],
   })
   .refine(
     (d) =>
@@ -128,50 +62,87 @@ export const createBookingSchema = z
     { message: "Return date/time must be after pickup", path: ["returnAt"] },
   );
 
+export type TripRequest = z.infer<typeof tripRequestSchema>;
+
+const quoteTokenSchema = z
+  .string({ message: "Please refresh the page to update your price" })
+  .min(1)
+  .max(MAX_QUOTE_LENGTH);
+
+const addOnsSchema = {
+  meetAndGreet: z.boolean().default(false),
+  luggageAssistance: z.boolean().default(false),
+  travelingWithChild: z.boolean().default(false),
+};
+
+/** A new trip to look up, or a signed quote to reprice with other options. */
+export const quoteRequestSchema = z
+  .object({
+    trip: tripRequestSchema.optional(),
+    quote: quoteTokenSchema.optional(),
+    passengers: z.number().int().min(1).max(60).default(1),
+    luggage: z.number().int().min(0).max(30).default(0),
+    ...addOnsSchema,
+    gratuityPct: z.number().min(MIN_GRATUITY_PCT).max(MAX_GRATUITY_PCT).optional(),
+  })
+  .refine((d) => !!d.trip !== !!d.quote, {
+    message: "Please refresh the page to update your price",
+  });
+
+/**
+ * Full booking creation (checkout). The trip comes only from the signed
+ * quote: addresses, distance, type and times sent alongside it are ignored.
+ */
+export const createBookingSchema = z.object({
+  quote: quoteTokenSchema,
+  vehicleId: z.string().min(1, "Please select a vehicle"),
+  /** What the customer was shown. Only compared, never charged. */
+  expectedTotal: z.number({ message: "Please refresh the page to update your price" }),
+
+  flightNumber: z.string().max(12).optional(),
+  airline: z.string().max(60).optional(),
+  terminal: z.string().max(60).optional(),
+  ...addOnsSchema,
+  boosterSeatCount: z.number().int().min(0).max(10).default(0),
+  infantSeatCount: z.number().int().min(0).max(10).default(0),
+
+  passengers: z.number().int().min(1).max(60),
+  luggage: z.number().int().min(0).max(30),
+  specialRequests: z.string().max(1000).optional(),
+
+  customerName: z.string().min(2, "Name is required").max(120),
+  customerEmail: z.string().email("Valid email required"),
+  customerPhone: z.string().min(7, "Valid phone required").max(30),
+
+  // DEPOSIT still exists for older bookings, but can't be bought any more.
+  paymentType: z
+    .enum(["DEPOSIT", "FULL"])
+    .refine((v): boolean => v === "FULL", "Full payment is required")
+    .default("FULL"),
+
+  gratuityPct: z
+    .number({ message: "Please choose a tip (refresh the page if you don't see tip options)" })
+    .min(MIN_GRATUITY_PCT, `Tip must be at least ${MIN_GRATUITY_PCT * 100}%`)
+    .max(MAX_GRATUITY_PCT, "Tip is too high"),
+});
+
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
 
 /** Charter bus is a lead, not an instant checkout — final pricing and
  * availability get confirmed by a human before any payment happens. */
-export const busQuoteRequestSchema = z
-  .object({
-    bookingType: bookingTypeSchema,
-    vehicleId: z.string().min(1, "Please select a bus"),
+export const busQuoteRequestSchema = z.object({
+  quote: quoteTokenSchema,
+  vehicleId: z.string().min(1, "Please select a bus"),
+  meetAndGreet: addOnsSchema.meetAndGreet,
 
-    pickup: placeSchema,
-    dropoff: placeSchema.optional(),
+  passengers: z.number().int().min(1).max(60),
+  luggage: z.number().int().min(0).max(60),
+  specialRequests: z.string().max(1000).optional(),
 
-    pickupAt: z.string().min(1, "Pickup date/time is required"),
-    hours: z.number().int().min(1).max(24).optional(),
-
-    isRoundTrip: z.boolean().default(false),
-    returnAt: z.string().optional(),
-
-    passengers: z.number().int().min(1).max(60),
-    luggage: z.number().int().min(0).max(60),
-    specialRequests: z.string().max(1000).optional(),
-
-    estimatedTotal: z.number().min(0).optional(),
-
-    customerName: z.string().min(2, "Name is required").max(120),
-    customerEmail: z.string().email("Valid email required"),
-    customerPhone: z.string().min(7, "Valid phone required").max(30),
-  })
-  .refine(
-    (d) => (d.bookingType === "HOURLY" ? !!d.hours : !!d.dropoff?.address),
-    { message: "Drop-off is required", path: ["dropoff"] },
-  )
-  .refine((d) => (d.isRoundTrip ? !!d.returnAt : true), {
-    message: "Return date/time is required for round trips",
-    path: ["returnAt"],
-  })
-  .refine((d) => !Number.isNaN(new Date(d.pickupAt).getTime()), {
-    message: "Please choose a valid pickup date and time",
-    path: ["pickupAt"],
-  })
-  .refine((d) => new Date(d.pickupAt).getTime() >= Date.now() + MIN_ADVANCE_MS, {
-    message: `Bookings must be made at least ${MIN_ADVANCE_HOURS} hours in advance`,
-    path: ["pickupAt"],
-  });
+  customerName: z.string().min(2, "Name is required").max(120),
+  customerEmail: z.string().email("Valid email required"),
+  customerPhone: z.string().min(7, "Valid phone required").max(30),
+});
 
 export type BusQuoteRequestInput = z.infer<typeof busQuoteRequestSchema>;
 

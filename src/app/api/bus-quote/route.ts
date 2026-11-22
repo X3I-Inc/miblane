@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { busQuoteRequestSchema } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
+import { generateQuote } from "@/lib/quote";
+import { getTripReview, readTripQuote } from "@/lib/trip-quote";
+import { PublicError, StaleQuoteError } from "@/lib/errors";
+import { MIN_ADVANCE_HOURS } from "@/lib/constants";
 import { sendEmail } from "@/lib/email/send";
 import { rateLimit, getClientIp } from "@/lib/rate-limit";
 
@@ -43,25 +47,33 @@ export async function POST(req: Request) {
   const d = parsed.data;
 
   try {
-    const vehicle = await prisma.vehicle.findUnique({ where: { id: d.vehicleId } });
-    if (!vehicle) {
-      return NextResponse.json({ error: "Selected bus is unavailable." }, { status: 422 });
+    const { trip } = readTripQuote(d.quote);
+    if (trip.vehicleGroup !== "BUS") {
+      throw new PublicError("Please search for a charter bus to request a bus quote.");
     }
+    const pickupAt = new Date(trip.pickupAt);
+    if (pickupAt.getTime() < Date.now() + MIN_ADVANCE_HOURS * 60 * 60 * 1000) {
+      throw new PublicError(`Bookings must be made at least ${MIN_ADVANCE_HOURS} hours in advance`);
+    }
+    const { vehicle, breakdown } = await generateQuote(trip, d.vehicleId, {
+      meetAndGreet: d.meetAndGreet,
+    });
 
-    const pickupAt = new Date(d.pickupAt);
-    const returnAt = d.returnAt ? new Date(d.returnAt) : null;
+    const returnAt = trip.returnAt ? new Date(trip.returnAt) : null;
+    const review = getTripReview(trip);
 
     const messageLines = [
       `Bus: ${vehicle.name}`,
-      `Service: ${d.bookingType.replace(/_/g, " ")}`,
-      `Pickup: ${d.pickup.address}`,
-      d.dropoff?.address ? `Drop-off: ${d.dropoff.address}` : null,
+      `Service: ${trip.bookingType.replace(/_/g, " ")}`,
+      `Pickup: ${trip.pickup.address}`,
+      trip.dropoff ? `Drop-off: ${trip.dropoff.address}` : null,
       `Date/time: ${pickupAt.toLocaleString("en-US")}`,
-      d.hours ? `Duration: ${d.hours} hours` : null,
-      d.isRoundTrip && returnAt ? `Return: ${returnAt.toLocaleString("en-US")}` : null,
+      trip.hours ? `Duration: ${trip.hours} hours` : null,
+      returnAt ? `Return: ${returnAt.toLocaleString("en-US")}` : null,
       `Passengers: ${d.passengers}`,
       `Luggage: ${d.luggage}`,
-      d.estimatedTotal != null ? `Estimated fare (unverified, sent by browser): $${d.estimatedTotal.toFixed(2)}` : null,
+      `Estimated fare (distance not included): $${breakdown.total.toFixed(2)}`,
+      review ? `Address check needed: ${review}` : null,
       d.specialRequests ? `Special requests: ${d.specialRequests}` : null,
     ].filter(Boolean);
 
@@ -81,23 +93,30 @@ export async function POST(req: Request) {
       customerEmail: d.customerEmail,
       customerPhone: d.customerPhone,
       vehicleName: vehicle.name,
-      bookingType: d.bookingType,
-      pickupAddress: d.pickup.address,
-      dropoffAddress: d.dropoff?.address,
+      bookingType: trip.bookingType,
+      pickupAddress: trip.pickup.address,
+      dropoffAddress: trip.dropoff?.address,
       pickupAt,
-      hours: d.hours,
-      isRoundTrip: d.isRoundTrip,
+      hours: trip.hours,
+      isRoundTrip: trip.bookingType === "ROUND_TRIP",
       returnAt,
       passengers: d.passengers,
       luggage: d.luggage,
       specialRequests: d.specialRequests,
-      estimatedTotal: d.estimatedTotal,
+      estimatedTotal: breakdown.total,
+      addressReview: review,
     };
     sendEmail.busQuoteAdmin(emailData);
     sendEmail.busQuoteCustomer(emailData);
 
     return NextResponse.json({ ok: true });
   } catch (err) {
+    if (err instanceof StaleQuoteError) {
+      return NextResponse.json({ error: err.message, code: err.code }, { status: 409 });
+    }
+    if (err instanceof PublicError) {
+      return NextResponse.json({ error: err.message }, { status: 422 });
+    }
     console.error("[bus-quote] error", err);
     return NextResponse.json(
       { error: "Unable to submit quote request. Please try again or contact us." },

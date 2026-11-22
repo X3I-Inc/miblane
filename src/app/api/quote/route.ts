@@ -1,54 +1,27 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { generateFleetQuotes } from "@/lib/quote";
-import { PublicError } from "@/lib/errors";
-import { placeSchema } from "@/lib/validation";
+import { createTripQuote, readTripQuote } from "@/lib/trip-quote";
+import { PublicError, StaleQuoteError } from "@/lib/errors";
+import { quoteRequestSchema } from "@/lib/validation";
 import { rateLimit, getClientIp } from "@/lib/rate-limit";
-import { MIN_ADVANCE_HOURS, MIN_GRATUITY_PCT, MAX_GRATUITY_PCT } from "@/lib/constants";
-
-const MIN_ADVANCE_MS = MIN_ADVANCE_HOURS * 60 * 60 * 1000;
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const schema = z
-  .object({
-    bookingType: z.enum(["ONE_WAY", "ROUND_TRIP", "HOURLY", "AIRPORT_TRANSFER"]),
-    pickup: placeSchema,
-    dropoff: placeSchema.optional(),
-    pickupAt: z.string().min(1),
-    hours: z.number().int().min(1).max(24).optional(),
-    passengers: z.number().int().min(1).max(60).default(1),
-    luggage: z.number().int().min(0).max(30).default(0),
-    meetAndGreet: z.boolean().optional(),
-    luggageAssistance: z.boolean().optional(),
-    travelingWithChild: z.boolean().optional(),
-    eventId: z.string().optional(),
-    vehicleGroup: z.enum(["STANDARD", "BUS"]).default("STANDARD"),
-    gratuityPct: z.number().min(MIN_GRATUITY_PCT).max(MAX_GRATUITY_PCT).optional(),
-  })
-  .refine((d) => (d.bookingType === "HOURLY" ? !!d.hours : !!d.dropoff?.address), {
-    message: "Drop-off required",
-    path: ["dropoff"],
-  })
-  .refine((d) => !Number.isNaN(new Date(d.pickupAt).getTime()), {
-    message: "Please choose a valid pickup date and time",
-    path: ["pickupAt"],
-  })
-  .refine((d) => new Date(d.pickupAt).getTime() >= Date.now() + MIN_ADVANCE_MS, {
-    message: `Bookings must be made at least ${MIN_ADVANCE_HOURS} hours in advance`,
-    path: ["pickupAt"],
-  });
+function tooManyRequests() {
+  return NextResponse.json(
+    { error: "Too many requests. Please slow down." },
+    { status: 429 },
+  );
+}
 
+/**
+ * Takes either a trip, which is looked up once and signed, or that signed
+ * quote, which is repriced for other tips and add-ons without any lookups.
+ */
 export async function POST(req: Request) {
   const ip = getClientIp(req.headers);
-  const rl = rateLimit(`quote:${ip}`, 30, 60_000);
-  if (!rl.success) {
-    return NextResponse.json(
-      { error: "Too many requests. Please slow down." },
-      { status: 429 },
-    );
-  }
+  if (!rateLimit(`quote:${ip}`, 120, 60_000).success) return tooManyRequests();
 
   let body: unknown;
   try {
@@ -57,7 +30,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
 
-  const parsed = schema.safeParse(body);
+  const parsed = quoteRequestSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
       {
@@ -68,30 +41,37 @@ export async function POST(req: Request) {
     );
   }
 
-  const d = parsed.data;
-  const pickupAt = new Date(d.pickupAt);
-  if (Number.isNaN(pickupAt.getTime())) {
-    return NextResponse.json({ error: "Invalid pickup date" }, { status: 422 });
+  const { trip: request, quote, ...options } = parsed.data;
+  // Lookups cost money, so they keep the stricter limit.
+  if (request && !rateLimit(`quote-lookup:${ip}`, 30, 60_000).success) {
+    return tooManyRequests();
   }
 
   try {
-    const result = await generateFleetQuotes({
-      bookingType: d.bookingType,
-      pickup: d.pickup,
-      dropoff: d.dropoff,
-      pickupAt,
-      hours: d.hours,
-      passengers: d.passengers,
-      luggage: d.luggage,
-      meetAndGreet: d.meetAndGreet,
-      luggageAssistance: d.luggageAssistance,
-      travelingWithChild: d.travelingWithChild,
-      eventId: d.eventId,
-      vehicleGroup: d.vehicleGroup,
-      gratuityPct: d.gratuityPct,
+    const { trip, token, expiresAt } = request
+      ? await createTripQuote(request)
+      : readTripQuote(quote!);
+    const quotes = await generateFleetQuotes(trip, options);
+
+    return NextResponse.json({
+      quote: token,
+      // Time left, because the customer's clock may be wrong.
+      expiresInMs: expiresAt - Date.now(),
+      pickup: { address: trip.pickup.address },
+      dropoff: trip.dropoff && { address: trip.dropoff.address },
+      distanceMeters: trip.distanceMeters,
+      durationSeconds: trip.durationSeconds,
+      distanceMiles: Math.round((trip.distanceMeters / 1609.344) * 10) / 10,
+      durationMinutes: Math.round(trip.durationSeconds / 60),
+      routeSource: trip.routeSource,
+      isAirport: trip.isAirport,
+      eventSurcharge: trip.eventSurcharge,
+      quotes,
     });
-    return NextResponse.json(result);
   } catch (err) {
+    if (err instanceof StaleQuoteError) {
+      return NextResponse.json({ error: err.message, code: err.code }, { status: 409 });
+    }
     if (err instanceof PublicError) {
       return NextResponse.json({ error: err.message }, { status: 422 });
     }

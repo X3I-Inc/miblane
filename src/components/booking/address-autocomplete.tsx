@@ -10,8 +10,8 @@ import { formatPlaceAddress } from "@/lib/place-address";
 
 export interface PlaceValue {
   address: string;
-  lat?: number;
-  lng?: number;
+  /** Set only by picking a suggestion. */
+  placeId?: string;
 }
 
 export function AddressAutocomplete({
@@ -34,11 +34,11 @@ export function AddressAutocomplete({
   const handlePlaceChanged = () => {
     const place = acRef.current?.getPlace();
     if (!place) return;
-    const loc = place.geometry?.location;
+    // Pressing Enter on unpicked text gives a "place" holding only that text.
+    if (!place.place_id) return;
     onChange({
       address: formatPlaceAddress(place) || value.address,
-      lat: loc?.lat(),
-      lng: loc?.lng(),
+      placeId: place.place_id,
     });
   };
 
@@ -48,7 +48,7 @@ export function AddressAutocomplete({
       className="h-auto border-0 bg-transparent px-0 py-0 text-sm font-medium shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
       placeholder={placeholder}
       value={value.address}
-      onChange={(e) => onChange({ ...value, address: e.target.value })}
+      onChange={(e) => onChange({ address: e.target.value })}
       autoComplete="off"
     />
   ) : (
@@ -59,7 +59,7 @@ export function AddressAutocomplete({
         className="pl-9"
         placeholder={placeholder}
         value={value.address}
-        onChange={(e) => onChange({ ...value, address: e.target.value })}
+        onChange={(e) => onChange({ address: e.target.value })}
         autoComplete="off"
       />
     </div>
@@ -81,7 +81,7 @@ export function AddressAutocomplete({
         ac.setOptions({ strictBounds: false });
       }}
       onPlaceChanged={handlePlaceChanged}
-      fields={["formatted_address", "address_components", "geometry.location", "name"]}
+      fields={["place_id", "formatted_address", "address_components", "name"]}
     >
       {field}
     </Autocomplete>
