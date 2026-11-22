@@ -132,12 +132,12 @@ export function readTripQuote(token: string): IssuedQuote {
 
 const PLACE_REVIEW: Record<PlaceCheck, string> = {
   fallback:
-    "was looked up without Google Places, so it may lack the venue name, and the airport fee or timezone may be wrong",
+    "was looked up without Google Places, so it may lack the venue name and the airport fee may be wrong",
   typed: "was typed because suggestions weren't working, and Google chose the closest match",
-  unverified: "couldn't be verified because Google Maps was down, and is shown as the customer wrote it, with its time taken as San Francisco time",
+  unverified: "couldn't be verified because Google Maps was down, and is shown as the customer wrote it",
 };
 
-/** The staff-only warning. The signed quote holds just the codes, because
+/** The staff-only warning, saved in English. The signed quote holds just the codes, because
  * customers can read it. */
 export function getTripReview(trip: TripQuote): string | undefined {
   const notes: string[] = [];
@@ -153,6 +153,10 @@ export function getTripReview(trip: TripQuote): string | undefined {
     for (const check of place?.checks ?? []) {
       notes.push(`${label} ${PLACE_REVIEW[check]}. Check it before confirming.`);
     }
+  }
+  const places = [trip.pickup, trip.dropoff];
+  if (places.some((place) => place?.checks.some((c) => c === "fallback" || c === "unverified"))) {
+    notes.push("The timezone may be wrong too, so confirm the time with the customer.");
   }
   return notes.join(" ") || undefined;
 }
