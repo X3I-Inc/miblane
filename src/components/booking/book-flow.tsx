@@ -136,12 +136,19 @@ function ImageLightbox({
   return (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-4"
-      onClick={onClose}
+      onClick={(e) => {
+        // The viewer is inside the vehicle card; don't select it on close.
+        e.stopPropagation();
+        onClose();
+      }}
     >
       <button
         type="button"
         aria-label="Close"
-        onClick={onClose}
+        onClick={(e) => {
+          e.stopPropagation();
+          onClose();
+        }}
         className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
       >
         <X className="h-5 w-5" />
@@ -668,19 +675,19 @@ export function BookFlow() {
   }
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1.4fr_1fr]">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       {/* ── Left: trip + vehicle selection ── */}
       <div>
         <Link
           href={`/?${sp.toString()}#book`}
-          className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+          className="mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" /> Edit trip details
         </Link>
 
         {/* Trip summary */}
         <div className="rounded-xl border bg-card p-5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <Badge variant="gold">{BOOKING_TYPE_LABELS[draft.type]}</Badge>
             {data && (
               <span className="text-xs text-muted-foreground">
@@ -695,7 +702,7 @@ export function BookFlow() {
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
               <div>
                 <div className="text-xs text-muted-foreground">Pickup</div>
-                <div className="font-medium">{draft.pickupAddress}</div>
+                <div className="font-medium [overflow-wrap:anywhere]">{draft.pickupAddress}</div>
               </div>
             </div>
             {draft.dropoffAddress && (
@@ -703,7 +710,7 @@ export function BookFlow() {
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
                 <div>
                   <div className="text-xs text-muted-foreground">Drop-off</div>
-                  <div className="font-medium">{draft.dropoffAddress}</div>
+                  <div className="font-medium [overflow-wrap:anywhere]">{draft.dropoffAddress}</div>
                 </div>
               </div>
             )}
@@ -729,7 +736,8 @@ export function BookFlow() {
           {draft.vehicleGroup === "BUS" ? "Select Your Bus" : "Select Your Vehicle"}
         </h2>
 
-        {loading && (
+        {/* Only on first load: re-pricing must not push the form down the page. */}
+        {loading && !data && (
           <div className="flex items-center gap-2 py-16 text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin" />
             {isBusQuote ? "Loading available buses…" : "Calculating your fixed price…"}
@@ -863,7 +871,7 @@ export function BookFlow() {
                     }
                   }}
                   className={cn(
-                    "flex w-full gap-4 rounded-xl border bg-card p-4 text-left transition-all",
+                    "flex w-full gap-3 rounded-xl border bg-card p-3 text-left transition-all sm:gap-4 sm:p-4",
                     g.fits
                       ? cn("cursor-pointer", isSel ? "border-gold ring-2 ring-gold/30" : "hover:border-foreground/30")
                       : "cursor-not-allowed opacity-50",
@@ -872,18 +880,18 @@ export function BookFlow() {
                   <VehicleImageGallery
                     images={g.gallery}
                     alt={g.label}
-                    className="h-24 w-36 shrink-0 rounded-lg"
+                    className="h-24 w-28 shrink-0 rounded-lg sm:w-36"
                   />
-                  <div className="flex flex-1 flex-col">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+                      <div className="min-w-0">
                         <div className="font-serif text-lg font-semibold">
                           {g.label}
                         </div>
                         <div className="text-xs text-muted-foreground">
                           {g.description}
                         </div>
-                        <div className="mt-0.5 flex items-center gap-3 text-xs text-muted-foreground">
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-3 whitespace-nowrap text-xs text-muted-foreground">
                           <span className="flex items-center gap-1">
                             <Users className="h-3 w-3" /> {passengerRange}
                           </span>
@@ -892,7 +900,7 @@ export function BookFlow() {
                           </span>
                         </div>
                       </div>
-                      <div className="text-right">
+                      <div className="sm:text-right">
                         <div className="font-serif text-xl font-semibold">
                           {formatCurrency(g.price)}
                         </div>
@@ -921,7 +929,7 @@ export function BookFlow() {
 
       {/* ── Right: fare + checkout ── */}
       <div className="lg:sticky lg:top-28 lg:self-start">
-        <div className="rounded-xl border bg-card p-6 shadow-sm">
+        <div className="rounded-xl border bg-card p-4 shadow-sm sm:p-6">
           {isBusQuote && quoteSubmitted ? (
             <div className="py-6 text-center">
               <CheckCircle2 className="mx-auto mb-4 h-12 w-12 text-emerald-600" />
@@ -954,13 +962,14 @@ export function BookFlow() {
                         <Label className="mb-2 block">
                           Tip for your chauffeur (min. {MIN_GRATUITY_PCT * 100}%)
                         </Label>
-                        <div className="grid grid-cols-4 gap-2">
+                        <div className="grid grid-cols-2 gap-2 min-[360px]:grid-cols-4">
                           {GRATUITY_PRESETS.map((pct) => (
                             <Button
                               key={pct}
                               type="button"
                               variant={tipChoice === pct ? "default" : "outline"}
                               aria-pressed={tipChoice === pct}
+                              className="h-11 px-0"
                               onClick={() => setTipChoice(pct)}
                             >
                               {Math.round(pct * 100)}%
@@ -970,6 +979,7 @@ export function BookFlow() {
                             type="button"
                             variant={tipChoice === "custom" ? "default" : "outline"}
                             aria-pressed={tipChoice === "custom"}
+                            className="h-11 px-0"
                             onClick={() => setTipChoice("custom")}
                           >
                             Custom
@@ -988,7 +998,7 @@ export function BookFlow() {
                                 onChange={(e) => setCustomTip(e.target.value)}
                                 placeholder={`${MIN_GRATUITY_PCT * 100} or more`}
                                 aria-invalid={customTipInvalid}
-                                className="w-32"
+                                className="w-32 text-base lg:text-sm"
                               />
                               <span className="text-sm text-muted-foreground">%</span>
                             </div>
@@ -1008,7 +1018,13 @@ export function BookFlow() {
                           <span>{formatCurrency(selected.breakdown.gratuity)}</span>
                         </div>
                       )}
-                      <div className="flex justify-between text-base font-semibold">
+                      <div
+                        aria-busy={loading}
+                        className={cn(
+                          "flex justify-between text-base font-semibold transition-opacity",
+                          loading && "opacity-50",
+                        )}
+                      >
                         <span>Total</span>
                         <span>{formatCurrency(selected.breakdown.total)}</span>
                       </div>
@@ -1026,6 +1042,8 @@ export function BookFlow() {
                   <Label htmlFor="name" className="mb-1 block">Full name</Label>
                   <Input
                     id="name"
+                    autoComplete="name"
+                    className="text-base lg:text-sm"
                     value={form.customerName}
                     onChange={(e) => setForm({ ...form, customerName: e.target.value })}
                     placeholder="Jane Doe"
@@ -1036,6 +1054,8 @@ export function BookFlow() {
                     <Label htmlFor="email" className="mb-1 block">Email</Label>
                     <Input
                       id="email"
+                      autoComplete="email"
+                      className="text-base lg:text-sm"
                       type="email"
                       value={form.customerEmail}
                       onChange={(e) => setForm({ ...form, customerEmail: e.target.value })}
@@ -1044,12 +1064,12 @@ export function BookFlow() {
                   </div>
                   <div>
                     <Label htmlFor="phone" className="mb-1 block">Phone</Label>
-                    <div className="flex gap-2">
+                    <div className="flex flex-col gap-2 min-[360px]:flex-row">
                       <Select
                         value={form.phoneCountry}
                         onValueChange={(v) => setForm({ ...form, phoneCountry: v })}
                       >
-                        <SelectTrigger className="w-[104px] shrink-0">
+                        <SelectTrigger className="w-full shrink-0 min-[360px]:w-[104px]">
                           <SelectValue>
                             <span className="inline-flex items-center gap-1.5">
                               <span
@@ -1073,7 +1093,8 @@ export function BookFlow() {
                       <Input
                         id="phone"
                         type="tel"
-                        className="flex-1"
+                        autoComplete="tel-national"
+                        className="min-w-0 text-base min-[360px]:flex-1 lg:text-sm"
                         value={form.customerPhone}
                         onChange={(e) => setForm({ ...form, customerPhone: e.target.value })}
                         placeholder="(415) 555-0100"
@@ -1085,12 +1106,13 @@ export function BookFlow() {
                   <Label htmlFor="notes" className="mb-1 block">Special requests</Label>
                   <Textarea
                     id="notes"
+                    className="text-base lg:text-sm"
                     value={form.specialRequests}
                     onChange={(e) => setForm({ ...form, specialRequests: e.target.value })}
                   />
                 </div>
                 {(draft.type === "AIRPORT_TRANSFER" || draft.flightNumber) && (
-                  <label className="flex items-center gap-2 text-sm">
+                  <label className="flex min-h-11 items-center gap-3 text-sm">
                     <input
                       type="checkbox"
                       checked={form.meetAndGreet}
@@ -1102,7 +1124,7 @@ export function BookFlow() {
                           luggageAssistance: e.target.checked ? false : form.luggageAssistance,
                         })
                       }
-                      className="h-4 w-4 accent-[hsl(var(--gold))]"
+                      className="h-5 w-5 shrink-0 accent-[hsl(var(--gold))]"
                     />
                     Add in-terminal meet &amp; greet
                   </label>
@@ -1125,6 +1147,7 @@ export function BookFlow() {
                       type="button"
                       role="switch"
                       aria-checked={form.luggageAssistance}
+                      aria-label="Meet & Greet"
                       onClick={() =>
                         setForm({
                           ...form,
@@ -1133,13 +1156,13 @@ export function BookFlow() {
                         })
                       }
                       className={cn(
-                        "relative h-6 w-11 shrink-0 rounded-full transition-colors",
+                        "relative h-6 w-11 shrink-0 rounded-full transition-colors before:absolute before:-inset-2.5",
                         form.luggageAssistance ? "bg-gold" : "bg-muted",
                       )}
                     >
                       <span
                         className={cn(
-                          "absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform",
+                          "absolute left-0 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform",
                           form.luggageAssistance ? "translate-x-[22px]" : "translate-x-0.5",
                         )}
                       />
@@ -1164,17 +1187,18 @@ export function BookFlow() {
                       type="button"
                       role="switch"
                       aria-checked={form.travelingWithChild}
+                      aria-label="Child seat"
                       onClick={() =>
                         setForm({ ...form, travelingWithChild: !form.travelingWithChild })
                       }
                       className={cn(
-                        "relative h-6 w-11 shrink-0 rounded-full transition-colors",
+                        "relative h-6 w-11 shrink-0 rounded-full transition-colors before:absolute before:-inset-2.5",
                         form.travelingWithChild ? "bg-gold" : "bg-muted",
                       )}
                     >
                       <span
                         className={cn(
-                          "absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform",
+                          "absolute left-0 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform",
                           form.travelingWithChild ? "translate-x-[22px]" : "translate-x-0.5",
                         )}
                       />
@@ -1195,16 +1219,17 @@ export function BookFlow() {
                           },
                         ]
                       ).map(({ key, label }) => (
-                        <div key={key} className="flex items-center justify-between gap-3 pl-12">
+                        <div key={key} className="flex items-center justify-between gap-3 sm:pl-12">
                           <p className="text-sm text-muted-foreground">{label}</p>
-                          <div className="flex items-center gap-3">
+                          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
                             <button
                               type="button"
                               onClick={() =>
                                 setForm({ ...form, [key]: Math.max(0, form[key] - 1) })
                               }
                               disabled={form[key] === 0}
-                              className="flex h-7 w-7 items-center justify-center rounded-full border disabled:opacity-40"
+                              aria-label={`Fewer: ${label}`}
+                              className="flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center rounded-full border disabled:opacity-40"
                             >
                               <Minus className="h-3.5 w-3.5" />
                             </button>
@@ -1214,7 +1239,8 @@ export function BookFlow() {
                               onClick={() =>
                                 setForm({ ...form, [key]: Math.min(10, form[key] + 1) })
                               }
-                              className="flex h-7 w-7 items-center justify-center rounded-full border"
+                              aria-label={`More: ${label}`}
+                              className="flex h-11 w-11 items-center justify-center rounded-full border sm:h-8 sm:w-8"
                             >
                               <Plus className="h-3.5 w-3.5" />
                             </button>
@@ -1238,7 +1264,7 @@ export function BookFlow() {
               <Button
                 variant="gold"
                 size="lg"
-                className="mt-5 w-full"
+                className="mt-5 h-auto min-h-12 w-full whitespace-normal px-3 sm:px-8"
                 onClick={isBusQuote ? submitBusQuote : submit}
                 disabled={
                   submitting ||
@@ -1255,6 +1281,11 @@ export function BookFlow() {
                   <>
                     <Send className="h-4 w-4" />
                     Request a Quote
+                  </>
+                ) : loading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Updating price…
                   </>
                 ) : (
                   <>
