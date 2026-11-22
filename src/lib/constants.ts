@@ -236,13 +236,46 @@ function looksLikeOakAirport(value: string): boolean {
   );
 }
 
+/** ZIP codes on each airport's property. Text with another ZIP is somewhere
+ * else, however airport-like its name ("Hotel Nova SFO", "Park SFO"). */
+const AIRPORT_ZIPS: Record<AirportCode, string[]> = {
+  SFO: ["94128", "94030"],
+  OAK: ["94621", "94614"],
+  SJC: ["95110", "95131", "95050"],
+};
+
+/** Hotels share names and ZIPs with airports but don't pay the access fee. */
+const LODGING =
+  /\b(hotel|motel|inn|suites|hilton|hyatt|marriott|sheraton|westin|doubletree|aloft|courtyard|radisson|la quinta|best western|crowne plaza|travelodge)\b/i;
+
+const AIRPORT_PATTERNS: Record<AirportCode, RegExp[]> = {
+  SFO: [
+    /\bsfo(-?t\d)?\b/i,
+    /san francisco (international|int['’]?l\.?) airport/i,
+    /^san francisco airport\b/i,
+    /\b(ca|california) 94128\b/i, // this ZIP is only the airport
+  ],
+  OAK: [/oak/i], // narrowed by looksLikeOakAirport
+  SJC: [
+    /\bsjc\b/i,
+    /san jose (mineta|international airport|int['’]?l\.? airport)/i,
+    /mineta san jose/i,
+    /^san jose airport\b/i,
+    /(^|,\s*)((16|17)\d\d )?airport (blvd|boulevard)\b[^,]*, san jose\b/i,
+  ],
+};
+
 export function isAirportPlace(value: string): AirportCode | null {
-  const upper = value.toUpperCase();
-  for (const a of AIRPORTS) {
-    if (upper.includes(a.code) || upper.includes(a.name.toUpperCase())) {
-      if (a.code === "OAK" && !looksLikeOakAirport(value)) continue;
-      return a.code;
-    }
+  const text = value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+  // Only the place's own name, not a note typed after it.
+  if (LODGING.test(text.split(",")[0])) return null;
+  const zip = /\b(?:CA|California) (\d{5})\b/i.exec(text)?.[1];
+
+  for (const { code } of AIRPORTS) {
+    if (zip && !AIRPORT_ZIPS[code].includes(zip)) continue;
+    if (!AIRPORT_PATTERNS[code].some((pattern) => pattern.test(text))) continue;
+    if (code === "OAK" && !looksLikeOakAirport(text)) continue;
+    return code;
   }
   return null;
 }
