@@ -54,7 +54,10 @@ export async function geocode(address: string): Promise<LatLng | null> {
   url.searchParams.set("region", "us");
   url.searchParams.set("key", key);
   try {
-    const res = await fetch(url.toString(), { cache: "no-store" });
+    const res = await fetch(url.toString(), {
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    });
     const data = await res.json();
     const loc = data?.results?.[0]?.geometry?.location;
     if (loc) return { lat: loc.lat, lng: loc.lng };
@@ -68,6 +71,21 @@ export async function geocode(address: string): Promise<LatLng | null> {
  * the pins are ignored (formatted addresses can be a ZIP centroid off). */
 const PIN_TOLERANCE_METERS = 3 * 1609.344;
 const PIN_TOLERANCE_SECONDS = 10 * 60;
+/** A pin this close to its geocoded address is the same place. */
+const PIN_MATCH_METERS = 1000;
+
+/** Google can pick different roads for the same two places, so a shorter pin
+ * route only means tampering if a pin isn't at its written address. */
+async function pinsMatchAddresses(ends: [LatLng | null, string][]): Promise<boolean> {
+  const matches = await Promise.all(
+    ends.map(async ([pin, address]) => {
+      if (!pin) return true;
+      const written = await geocode(address);
+      return !!written && haversine(pin, written) <= PIN_MATCH_METERS;
+    }),
+  );
+  return matches.every(Boolean);
+}
 
 type Lookup =
   | { state: "ok"; route: RouteResult }
@@ -134,7 +152,7 @@ function isStreetAddress(value: string): boolean {
   return (
     /^\d+[A-Za-z]?(-\d+)?\s+[^,]+,/.test(value) ||
     // also with something in front of it: "Suite 4, 1300 First St"
-    /\b\d{1,5}[A-Za-z]?\s+([\w.'’-]+\s+){1,4}(st|street|ave|avenue|rd|road|blvd|boulevard|dr|drive|ln|lane|way|ct|court|pkwy|parkway|hwy|highway)\b/i.test(
+    /\b\d{1,5}[A-Za-z]?\s+([\w.'’-]+\s+){1,4}(st|street|ave|avenue|rd|road|blvd|boulevard|dr|drive|ln|lane|way|wy|ct|court|pkwy|parkway|hwy|highway)\b/i.test(
       value,
     )
   );
@@ -197,6 +215,10 @@ export async function getRoute(
         actual.distanceMeters - pinRoute.distanceMeters <= PIN_TOLERANCE_METERS &&
         actual.durationSeconds - pinRoute.durationSeconds <= PIN_TOLERANCE_SECONDS;
       if (pinsAgree) return pinRoute;
+      // Geocode exactly the text that was routed.
+      const routedFrom = byAddress === typed ? from : shortFrom;
+      const routedTo = byAddress === typed ? to : shortTo;
+      if (await pinsMatchAddresses([[o, routedFrom], [d, routedTo]])) return pinRoute;
       // A side without a pin was already routed by its address.
       if ((!o || isStreetAddress(from)) && (!d || isStreetAddress(to))) return actual;
       const miles = (m: number) => (m / 1609.344).toFixed(1);

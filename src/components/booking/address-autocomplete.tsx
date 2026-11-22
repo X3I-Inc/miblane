@@ -6,6 +6,7 @@ import { MapPin } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useMaps } from "./maps-loader";
 import { SERVICE_AREA_BOUNDS } from "@/lib/constants";
+import { formatPlaceAddress } from "@/lib/place-address";
 
 export interface PlaceValue {
   address: string;
@@ -35,7 +36,7 @@ export function AddressAutocomplete({
     if (!place) return;
     const loc = place.geometry?.location;
     onChange({
-      address: place.formatted_address || place.name || value.address,
+      address: formatPlaceAddress(place) || value.address,
       lat: loc?.lat(),
       lng: loc?.lng(),
     });
@@ -80,7 +81,7 @@ export function AddressAutocomplete({
         ac.setOptions({ strictBounds: false });
       }}
       onPlaceChanged={handlePlaceChanged}
-      fields={["formatted_address", "geometry.location", "name"]}
+      fields={["formatted_address", "address_components", "geometry.location", "name"]}
     >
       {field}
     </Autocomplete>
