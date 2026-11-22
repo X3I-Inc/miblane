@@ -22,6 +22,21 @@ async function audit(userId: string, action: string, entityId: string, metadata?
   });
 }
 
+/** Close any open Stripe Checkout so a cancelled booking can't still be paid. */
+async function expireOpenCheckout(bookingId: string) {
+  const open = await prisma.payment.findMany({
+    where: { bookingId, status: "PENDING", stripeCheckoutId: { not: null } },
+  });
+  for (const p of open) {
+    try {
+      await getStripe().checkout.sessions.expire(p.stripeCheckoutId!);
+    } catch (err) {
+      // Already expired or completed; never block the cancellation on it.
+      console.error("[cancel] could not expire checkout", err);
+    }
+  }
+}
+
 const STATUS = z.enum([
   "PENDING",
   "AWAITING_PAYMENT",
@@ -44,6 +59,7 @@ export async function updateBookingStatus(id: string, status: string) {
     include: { vehicle: true, driver: true },
   });
   await audit(session.sub, "booking.status", id, { status: parsed });
+  if (parsed === "CANCELLED") await expireOpenCheckout(id);
 
   if (parsed === "COMPLETED") sendEmail.rideCompleted(toEmailBooking(booking));
 
@@ -190,16 +206,19 @@ export async function cancelBooking(id: string, reason: string) {
   });
   if (!booking) throw new Error("Booking not found");
 
-  const payment = booking.payments.find(
-    (p) => p.status === "SUCCEEDED" || p.status === "PARTIALLY_REFUNDED",
+  if (booking.status === "AWAITING_PAYMENT") await expireOpenCheckout(id);
+
+  // A deposit booking has two captured payments (deposit + balance).
+  const refundable = booking.payments.filter(
+    (p) =>
+      (p.status === "SUCCEEDED" || p.status === "PARTIALLY_REFUNDED") &&
+      (p.stripePaymentIntentId || p.stripeChargeId),
   );
-  const canRefund =
-    payment && (payment.stripePaymentIntentId || payment.stripeChargeId);
 
   let refundedDollars = 0;
   let refundId: string | undefined;
 
-  if (canRefund && payment) {
+  for (const payment of refundable) {
     const remaining = toNumber(payment.amount) - toNumber(payment.amountRefunded);
     if (remaining > 0.01) {
       const stripe = getStripe();
@@ -210,7 +229,7 @@ export async function cancelBooking(id: string, reason: string) {
         reason: "requested_by_customer",
       });
       refundId = refund.id;
-      refundedDollars = remaining;
+      refundedDollars += remaining;
 
       await prisma.payment.update({
         where: { id: payment.id },

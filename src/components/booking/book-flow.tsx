@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -44,6 +44,9 @@ import {
   CHAUFFEUR_CATEGORY_LABELS,
   CHAUFFEUR_CATEGORY_ORDER,
   COUNTRY_CODES,
+  GRATUITY_PRESETS,
+  MAX_GRATUITY_PCT,
+  MIN_GRATUITY_PCT,
 } from "@/lib/constants";
 import { formatCurrency, formatLocalDateTime, cn } from "@/lib/utils";
 
@@ -89,8 +92,6 @@ interface QuoteResponse {
   quotes: VehicleQuote[];
 }
 
-/** Fixed — no customer-facing selector; the app-wide gratuity rate. */
-const GRATUITY_PCT = 0.2;
 /** sessionStorage fallback so a trip survives even if the URL loses its
  * query params on the way back from Stripe (bfcache eviction, redirect
  * quirks, etc). The URL stays the source of truth whenever it's present. */
@@ -308,7 +309,41 @@ export function BookFlow() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const gratuityPct = GRATUITY_PCT;
+  /** Customer must pick a tip: a preset, or "custom" with their own %.
+   * Nothing is preselected, and nothing below MIN_GRATUITY_PCT is allowed. */
+  const [tipChoice, setTipChoice] = useState<number | "custom" | null>(null);
+  const [customTip, setCustomTip] = useState("");
+  // Quote once typing pauses, not on every keystroke.
+  const [quotedCustomTip, setQuotedCustomTip] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setQuotedCustomTip(customTip), 400);
+    return () => clearTimeout(timer);
+  }, [customTip]);
+  const tipPending = tipChoice === "custom" && customTip !== quotedCustomTip;
+  const customTipPct = customTip.trim() === "" ? NaN : Number(customTip) / 100;
+  const selectedTipPct: number | null =
+    tipChoice === "custom"
+      ? Number.isFinite(customTipPct) &&
+        customTipPct >= MIN_GRATUITY_PCT &&
+        customTipPct <= MAX_GRATUITY_PCT
+        ? customTipPct
+        : null
+      : tipChoice;
+  const customTipInvalid =
+    tipChoice === "custom" && customTip.trim() !== "" && selectedTipPct === null;
+  // Until a tip is chosen, price at the minimum. Bus requests have no tip
+  // selector, so their estimate keeps the admin's gratuity rule.
+  const quotedPct =
+    tipChoice === "custom" ? Number(quotedCustomTip) / 100 : (tipChoice ?? MIN_GRATUITY_PCT);
+  const gratuityPct =
+    draft.vehicleGroup === "BUS"
+      ? undefined
+      : quotedPct >= MIN_GRATUITY_PCT && quotedPct <= MAX_GRATUITY_PCT
+        ? quotedPct
+        : MIN_GRATUITY_PCT;
+  /** Only the newest quote response may set the displayed price. */
+  const quoteRequestId = useRef(0);
+  const [quoteFailed, setQuoteFailed] = useState(false);
   /** Full payment only — no deposit option on checkout. */
   const paymentType = "FULL" as const;
   const [submitting, setSubmitting] = useState(false);
@@ -330,8 +365,10 @@ export function BookFlow() {
   });
 
   const fetchQuotes = useCallback(async () => {
+    const requestId = ++quoteRequestId.current;
     setLoading(true);
     setError(null);
+    setQuoteFailed(false);
     try {
       const res = await fetch("/api/quote", {
         method: "POST",
@@ -359,9 +396,11 @@ export function BookFlow() {
           travelingWithChild: form.travelingWithChild,
           eventId: draft.eventId || undefined,
           vehicleGroup: draft.vehicleGroup,
+          gratuityPct,
         }),
       });
       const json = await res.json();
+      if (requestId !== quoteRequestId.current) return;
       if (!res.ok) throw new Error(json.error || "Unable to fetch quote");
       setData(json);
       setSelectedId((cur) => {
@@ -377,9 +416,11 @@ export function BookFlow() {
         return firstFitting?.vehicle.id ?? json.quotes[0]?.vehicle.id ?? null;
       });
     } catch (e) {
+      if (requestId !== quoteRequestId.current) return;
+      setQuoteFailed(true);
       setError(e instanceof Error ? e.message : "Something went wrong");
     } finally {
-      setLoading(false);
+      if (requestId === quoteRequestId.current) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft, gratuityPct, form.meetAndGreet, form.luggageAssistance, form.travelingWithChild]);
@@ -484,6 +525,10 @@ export function BookFlow() {
       setError("Please complete your name, email, and phone.");
       return;
     }
+    if (selectedTipPct === null) {
+      setError(`Please choose a tip (minimum ${MIN_GRATUITY_PCT * 100}%).`);
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await fetch("/api/checkout", {
@@ -524,6 +569,7 @@ export function BookFlow() {
           customerEmail: form.customerEmail,
           customerPhone: fullPhone,
           paymentType,
+          gratuityPct: selectedTipPct,
         }),
       });
       const json = await res.json();
@@ -904,12 +950,72 @@ export function BookFlow() {
                     </p>
                   ) : (
                     <div className="mt-4 text-sm">
+                      <div className="mb-4">
+                        <Label className="mb-2 block">
+                          Tip for your chauffeur (min. {MIN_GRATUITY_PCT * 100}%)
+                        </Label>
+                        <div className="grid grid-cols-4 gap-2">
+                          {GRATUITY_PRESETS.map((pct) => (
+                            <Button
+                              key={pct}
+                              type="button"
+                              variant={tipChoice === pct ? "default" : "outline"}
+                              aria-pressed={tipChoice === pct}
+                              onClick={() => setTipChoice(pct)}
+                            >
+                              {Math.round(pct * 100)}%
+                            </Button>
+                          ))}
+                          <Button
+                            type="button"
+                            variant={tipChoice === "custom" ? "default" : "outline"}
+                            aria-pressed={tipChoice === "custom"}
+                            onClick={() => setTipChoice("custom")}
+                          >
+                            Custom
+                          </Button>
+                        </div>
+                        {tipChoice === "custom" && (
+                          <div className="mt-2">
+                            <div className="flex items-center gap-2">
+                              <Input
+                                type="number"
+                                inputMode="decimal"
+                                min={MIN_GRATUITY_PCT * 100}
+                                max={MAX_GRATUITY_PCT * 100}
+                                step="0.5"
+                                value={customTip}
+                                onChange={(e) => setCustomTip(e.target.value)}
+                                placeholder={`${MIN_GRATUITY_PCT * 100} or more`}
+                                aria-invalid={customTipInvalid}
+                                className="w-32"
+                              />
+                              <span className="text-sm text-muted-foreground">%</span>
+                            </div>
+                            {customTipInvalid && (
+                              <p className="mt-1 text-xs text-destructive">
+                                {customTipPct > MAX_GRATUITY_PCT
+                                  ? `Tip can be at most ${MAX_GRATUITY_PCT * 100}%.`
+                                  : `Tip must be at least ${MIN_GRATUITY_PCT * 100}%.`}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      {selectedTipPct !== null && !tipPending && (
+                        <div className="mb-1 flex justify-between text-muted-foreground">
+                          <span>Tip ({Math.round(selectedTipPct * 1000) / 10}%)</span>
+                          <span>{formatCurrency(selected.breakdown.gratuity)}</span>
+                        </div>
+                      )}
                       <div className="flex justify-between text-base font-semibold">
                         <span>Total</span>
                         <span>{formatCurrency(selected.breakdown.total)}</span>
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        Price includes taxes & gratuity — no hidden fees.
+                        {selectedTipPct === null
+                          ? `Total shown with the ${MIN_GRATUITY_PCT * 100}% minimum tip until you choose.`
+                          : "Price includes taxes & tip — no hidden fees."}
                       </p>
                     </div>
                   )}
@@ -981,7 +1087,6 @@ export function BookFlow() {
                     id="notes"
                     value={form.specialRequests}
                     onChange={(e) => setForm({ ...form, specialRequests: e.target.value })}
-                    placeholder="Child seat, extra stops, signage, preferences…"
                   />
                 </div>
                 {(draft.type === "AIRPORT_TRANSFER" || draft.flightNumber) && (
@@ -989,7 +1094,14 @@ export function BookFlow() {
                     <input
                       type="checkbox"
                       checked={form.meetAndGreet}
-                      onChange={(e) => setForm({ ...form, meetAndGreet: e.target.checked })}
+                      onChange={(e) =>
+                        // Both options read as Meet & Greet, so only one can be charged.
+                        setForm({
+                          ...form,
+                          meetAndGreet: e.target.checked,
+                          luggageAssistance: e.target.checked ? false : form.luggageAssistance,
+                        })
+                      }
                       className="h-4 w-4 accent-[hsl(var(--gold))]"
                     />
                     Add in-terminal meet &amp; greet
@@ -1003,7 +1115,7 @@ export function BookFlow() {
                         <LuggageIcon className="h-4 w-4" />
                       </span>
                       <div>
-                        <p className="text-sm font-medium">Luggage assistance</p>
+                        <p className="text-sm font-medium">Meet &amp; Greet</p>
                         <p className="flex items-center gap-0.5 text-xs text-muted-foreground">
                           <DollarSign className="h-3 w-3" />40
                         </p>
@@ -1014,7 +1126,11 @@ export function BookFlow() {
                       role="switch"
                       aria-checked={form.luggageAssistance}
                       onClick={() =>
-                        setForm({ ...form, luggageAssistance: !form.luggageAssistance })
+                        setForm({
+                          ...form,
+                          luggageAssistance: !form.luggageAssistance,
+                          meetAndGreet: form.luggageAssistance ? form.meetAndGreet : false,
+                        })
                       }
                       className={cn(
                         "relative h-6 w-11 shrink-0 rounded-full transition-colors",
@@ -1038,7 +1154,7 @@ export function BookFlow() {
                         <Baby className="h-4 w-4" />
                       </span>
                       <div>
-                        <p className="text-sm font-medium">Traveling with a child</p>
+                        <p className="text-sm font-medium">Child seat</p>
                         <p className="flex items-center gap-0.5 text-xs text-muted-foreground">
                           <DollarSign className="h-3 w-3" />40
                         </p>
@@ -1110,6 +1226,11 @@ export function BookFlow() {
                 </div>
               </div>
 
+              {quoteFailed && !loading && !isBusQuote && (
+                <Button type="button" variant="outline" className="mt-3 w-full" onClick={fetchQuotes}>
+                  Retry price
+                </Button>
+              )}
               {error && !submitting && (
                 <p className="mt-3 text-sm text-destructive">{error}</p>
               )}
@@ -1119,7 +1240,11 @@ export function BookFlow() {
                 size="lg"
                 className="mt-5 w-full"
                 onClick={isBusQuote ? submitBusQuote : submit}
-                disabled={submitting || loading}
+                disabled={
+                  submitting ||
+                  loading ||
+                  (!isBusQuote && (selectedTipPct === null || tipPending || quoteFailed))
+                }
               >
                 {submitting ? (
                   <>

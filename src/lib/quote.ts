@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "./prisma";
 import { getRoute } from "./maps";
+import { PublicError } from "./errors";
 import { calculateQuote, type PricingRuleInput, type QuoteBreakdown } from "./pricing";
 import { toNumber } from "./utils";
 import { isAirportPlace, BUS_VEHICLE_CLASSES } from "./constants";
@@ -25,6 +26,8 @@ export interface QuoteServiceResult {
   distanceMeters: number;
   durationSeconds: number;
   routeSource: "google" | "estimate" | "none";
+  /** Staff-only warning about how the route was priced. */
+  priceReview?: string;
   vehicle: {
     id: string;
     name: string;
@@ -113,7 +116,7 @@ export async function generateFleetQuotes(
     loadRules(),
   ]);
   if (vehicles.length === 0) {
-    throw new Error(
+    throw new PublicError(
       wantsBuses
         ? "No charter buses are configured."
         : "No vehicles are configured.",
@@ -214,7 +217,7 @@ export async function generateQuote(
     where: { id: input.vehicleId },
   });
   if (!vehicle || !vehicle.isActive) {
-    throw new Error("Selected vehicle is unavailable.");
+    throw new PublicError("Selected vehicle is unavailable.");
   }
 
   const rules = await loadRules();
@@ -222,6 +225,7 @@ export async function generateQuote(
   let distanceMeters = 0;
   let durationSeconds = 0;
   let routeSource: QuoteServiceResult["routeSource"] = "none";
+  let priceReview: string | undefined;
 
   const needsRoute = input.bookingType !== "HOURLY" && !!input.dropoff?.address;
   if (needsRoute && input.dropoff) {
@@ -229,6 +233,7 @@ export async function generateQuote(
     distanceMeters = route.distanceMeters;
     durationSeconds = route.durationSeconds;
     routeSource = route.source;
+    priceReview = route.review;
   }
 
   // Airport detection
@@ -277,6 +282,7 @@ export async function generateQuote(
     distanceMeters,
     durationSeconds,
     routeSource,
+    priceReview,
     vehicle: {
       id: vehicle.id,
       name: vehicle.name,

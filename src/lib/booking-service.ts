@@ -3,7 +3,8 @@ import { prisma } from "./prisma";
 import { generateQuote } from "./quote";
 import { generateReference, round2, toNumber } from "./utils";
 import { sendEmail } from "./email/send";
-import { getVehicleCategoryLabel } from "./constants";
+import { BUS_VEHICLE_CLASSES, getVehicleCategoryLabel } from "./constants";
+import { PublicError } from "./errors";
 import type { EmailBooking } from "./email/templates";
 import type { CreateBookingInput } from "./validation";
 import type { Booking, Vehicle } from "@prisma/client";
@@ -11,7 +12,7 @@ import type { Booking, Vehicle } from "@prisma/client";
 /** Thrown for expected, client-fixable booking problems (e.g. capacity) —
  * distinct from unexpected server errors so API routes can return 400
  * instead of 500. */
-export class BookingValidationError extends Error {}
+export class BookingValidationError extends PublicError {}
 
 export function toEmailBooking(
   b: Booking & { vehicle?: Vehicle | null },
@@ -36,7 +37,20 @@ export function toEmailBooking(
     travelingWithChild: b.travelingWithChild,
     boosterSeatCount: b.boosterSeatCount,
     infantSeatCount: b.infantSeatCount,
+    luggageAssistanceLabel: getLineItemLabel(b.quoteBreakdown, "luggage_assistance"),
+    childSeatLabel: getLineItemLabel(b.quoteBreakdown, "child_seat"),
+    priceReview: getPriceReview(b.quoteBreakdown),
   };
+}
+
+/** The name a line item had when it was sold (the invoice prints the same). */
+function getLineItemLabel(breakdown: unknown, key: string): string | undefined {
+  const items = (breakdown as { lineItems?: { key: string; label: string }[] } | null)?.lineItems;
+  return items?.find((item) => item.key === key)?.label;
+}
+
+export function getPriceReview(breakdown: unknown): string | undefined {
+  return (breakdown as { priceReview?: string } | null)?.priceReview;
 }
 
 /**
@@ -59,7 +73,14 @@ export async function createPendingBooking(input: CreateBookingInput) {
     luggageAssistance: input.luggageAssistance,
     travelingWithChild: input.travelingWithChild,
     eventId: input.eventId,
+    gratuityPct: input.gratuityPct,
   });
+
+  if ((BUS_VEHICLE_CLASSES as readonly string[]).includes(quote.vehicle.vehicleClass)) {
+    throw new BookingValidationError(
+      "Charter buses are booked by quote — please send a quote request instead.",
+    );
+  }
 
   // The /book UI already disables over-capacity vehicles, but that's
   // cosmetic — this endpoint can be hit directly, so capacity has to be
@@ -79,6 +100,9 @@ export async function createPendingBooking(input: CreateBookingInput) {
   const chargeNow =
     input.paymentType === "DEPOSIT" ? breakdown.depositAmount : breakdown.total;
 
+  // The return leg is priced from bookingType, so store it from the same field.
+  const isRoundTrip = input.bookingType === "ROUND_TRIP";
+
   const booking = await prisma.booking.create({
     data: {
       reference: generateReference(),
@@ -95,7 +119,6 @@ export async function createPendingBooking(input: CreateBookingInput) {
       dropoffAddress: input.dropoff?.address ?? null,
       dropoffLat: input.dropoff?.lat,
       dropoffLng: input.dropoff?.lng,
-      stops: input.stops && input.stops.length ? input.stops : undefined,
 
       distanceMeters: quote.distanceMeters || null,
       durationSeconds: quote.durationSeconds || null,
@@ -103,10 +126,8 @@ export async function createPendingBooking(input: CreateBookingInput) {
       pickupAt,
       hours: input.bookingType === "HOURLY" ? input.hours : null,
 
-      isRoundTrip: input.isRoundTrip,
-      returnAt: input.returnAt ? new Date(input.returnAt) : null,
-      returnPickup: input.returnPickup,
-      returnDropoff: input.returnDropoff,
+      isRoundTrip,
+      returnAt: isRoundTrip && input.returnAt ? new Date(input.returnAt) : null,
 
       flightNumber: input.flightNumber,
       airline: input.airline,
@@ -115,15 +136,15 @@ export async function createPendingBooking(input: CreateBookingInput) {
 
       luggageAssistance: input.luggageAssistance,
       travelingWithChild: input.travelingWithChild,
-      boosterSeatCount: input.boosterSeatCount,
-      infantSeatCount: input.infantSeatCount,
+      boosterSeatCount: input.travelingWithChild ? input.boosterSeatCount : 0,
+      infantSeatCount: input.travelingWithChild ? input.infantSeatCount : 0,
 
       passengers: input.passengers,
       luggage: input.luggage,
       specialRequests: input.specialRequests,
 
       currency: breakdown.currency,
-      quoteBreakdown: breakdown as object,
+      quoteBreakdown: { ...breakdown, priceReview: quote.priceReview } as object,
       subtotal: breakdown.subtotal,
       gratuity: breakdown.gratuity,
       taxes: breakdown.taxes,
@@ -181,7 +202,21 @@ export async function confirmBookingPaid(params: {
   // PENDING means payment already succeeded and is awaiting admin
   // confirmation; a webhook retry at that point must be a no-op, not a
   // re-send of the payment-received email.
-  if (booking.status !== "AWAITING_PAYMENT") {
+  // A customer can finish paying just as the booking is cancelled. That money
+  // must be recorded, so it goes to admin review (confirm, or deny & refund).
+  const paidAfterCancel =
+    booking.status === "CANCELLED" &&
+    toNumber(booking.amountPaid) === 0 &&
+    booking.payments.length > 0 &&
+    booking.payments.every((p) => p.status === "PENDING");
+  if (booking.status !== "AWAITING_PAYMENT" && !paidAfterCancel) {
+    return booking;
+  }
+
+  // Only the Checkout Session we created for this booking can pay for it.
+  const expectedSession = booking.payments.find((p) => p.stripeCheckoutId)?.stripeCheckoutId;
+  if (expectedSession && params.checkoutId && expectedSession !== params.checkoutId) {
+    console.error(`[payment] session ${params.checkoutId} does not belong to booking ${booking.id}`);
     return booking;
   }
 
@@ -310,6 +345,16 @@ export async function chargeRemainingBalance(bookingId: string) {
       confirm: true,
       description: `MiB Lane ${booking.reference} — remaining balance`,
       metadata: { bookingId: booking.id, reference: booking.reference, paymentType: "BALANCE" },
+    }, {
+      // Overlapping cron runs get the same charge back instead of a second one.
+      // The last decline is part of the key so a later run can retry it.
+      idempotencyKey: [
+        "balance",
+        booking.id,
+        booking.stripePaymentMethodId,
+        DOLLARS_TO_CENTS(remaining),
+        booking.balanceChargeFailedAt?.getTime() ?? 0,
+      ].join(":"),
     });
 
     if (intent.status !== "succeeded") {
@@ -361,11 +406,27 @@ export async function chargeRemainingBalance(bookingId: string) {
 
     sendEmail.balanceCharged(toEmailBooking(updated), remaining);
   } catch (err) {
-    console.error(`[balance-charge] failed for booking ${booking.id}`, err);
-    await prisma.booking.update({
+    // Losing a race to an overlapping run isn't a failed charge.
+    const { type, statusCode } = (err ?? {}) as { type?: string; statusCode?: number };
+    if (type === "StripeIdempotencyError" && statusCode === 409) {
+      console.warn(`[balance-charge] already in progress for booking ${booking.id}`);
+      return;
+    }
+    const latest = await prisma.booking.findUnique({
       where: { id: booking.id },
-      data: { balanceChargeFailedAt: new Date() },
+      select: { balanceChargedAt: true },
     });
+    if (latest?.balanceChargedAt) return;
+
+    console.error(`[balance-charge] failed for booking ${booking.id}`, err);
+    // Only a definite decline may start a new idempotency key. After a timeout
+    // the card may have been charged, so the next run must reuse the key.
+    if (type === "StripeCardError") {
+      await prisma.booking.update({
+        where: { id: booking.id },
+        data: { balanceChargeFailedAt: new Date() },
+      });
+    }
     sendEmail.balanceChargeFailed(
       toEmailBooking(booking),
       err instanceof Error ? err.message : "Unknown Stripe error",

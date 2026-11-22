@@ -84,13 +84,14 @@ export function round2(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
 }
 
-/** Human booking reference e.g. MIB-8F2A9C */
+/** Booking reference e.g. MIB-8F2A9CQ7XK. It is the only thing protecting
+ * the confirmation page, so it must be unguessable (50 random bits).
+ * Older 6-character references still resolve. */
 export function generateReference(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let s = "";
-  for (let i = 0; i < 6; i++) {
-    s += chars[Math.floor(Math.random() * chars.length)];
-  }
+  const bytes = crypto.getRandomValues(new Uint8Array(10));
+  // 256 is a multiple of 32, so the modulo is unbiased.
+  const s = Array.from(bytes, (b) => chars[b % chars.length]).join("");
   return `MIB-${s}`;
 }
 

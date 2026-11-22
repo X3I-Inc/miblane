@@ -16,6 +16,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Missing signature" }, { status: 400 });
   }
 
+  // An empty secret would let anyone sign their own "paid" event.
+  if (!env.stripeWebhookSecret) {
+    console.error("[webhook] STRIPE_WEBHOOK_SECRET is not set");
+    return NextResponse.json({ error: "Webhook not configured" }, { status: 500 });
+  }
+
   const body = await req.text();
   const stripe = getStripe();
 
@@ -29,7 +35,9 @@ export async function POST(req: Request) {
 
   try {
     switch (event.type) {
-      case "checkout.session.completed": {
+      case "checkout.session.completed":
+      // Delayed payment methods complete as unpaid and succeed later.
+      case "checkout.session.async_payment_succeeded": {
         const session = event.data.object as Stripe.Checkout.Session;
         const bookingId =
           session.metadata?.bookingId || session.client_reference_id;
@@ -95,6 +103,14 @@ export async function POST(req: Request) {
 
         const refunded = CENTS_TO_DOLLARS(charge.amount_refunded);
         const fullyRefunded = charge.amount_refunded >= charge.amount;
+        // With deposit + balance, the booking is only refunded once both are.
+        const stillCaptured = await prisma.payment.count({
+          where: {
+            bookingId: payment.bookingId,
+            id: { not: payment.id },
+            status: { in: ["SUCCEEDED", "PARTIALLY_REFUNDED"] },
+          },
+        });
 
         await prisma.$transaction([
           prisma.payment.update({
@@ -106,7 +122,7 @@ export async function POST(req: Request) {
           }),
           prisma.booking.update({
             where: { id: payment.bookingId },
-            data: fullyRefunded ? { status: "REFUNDED" } : {},
+            data: fullyRefunded && !stillCaptured ? { status: "REFUNDED" } : {},
           }),
         ]);
 

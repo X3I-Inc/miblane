@@ -4,7 +4,9 @@
  */
 
 import "server-only";
+import { cache } from "react";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
 import { prisma } from "./prisma";
@@ -60,13 +62,23 @@ export async function destroySession(): Promise<void> {
   jar.delete(COOKIE_NAME);
 }
 
+/** Looked up per request, so deactivating an admin takes effect at once. */
+const isActiveUser = cache(async (id: string): Promise<boolean> => {
+  const user = await prisma.user.findUnique({
+    where: { id },
+    select: { isActive: true },
+  });
+  return !!user?.isActive;
+});
+
 export async function getSession(): Promise<SessionPayload | null> {
   const jar = await cookies();
   const token = jar.get(COOKIE_NAME)?.value;
   if (!token) return null;
+  let session: SessionPayload;
   try {
     const { payload } = await jwtVerify(token, secretKey());
-    return {
+    session = {
       sub: String(payload.sub),
       email: String(payload.email),
       name: String(payload.name),
@@ -75,6 +87,15 @@ export async function getSession(): Promise<SessionPayload | null> {
   } catch {
     return null;
   }
+  return (await isActiveUser(session.sub)) ? session : null;
+}
+
+/** For admin pages. The layout's check alone isn't enough: Next renders a
+ * page alongside its layout, so the page's data would still be streamed. */
+export async function requirePageSession(): Promise<SessionPayload> {
+  const session = await getSession();
+  if (!session) redirect("/admin/login");
+  return session;
 }
 
 /** Throws by returning null when not authed — callers redirect. */

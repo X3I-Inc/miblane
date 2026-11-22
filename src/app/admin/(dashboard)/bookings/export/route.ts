@@ -7,8 +7,13 @@ import type { Prisma } from "@prisma/client";
 export const dynamic = "force-dynamic";
 
 function csvCell(v: unknown): string {
-  const s = v == null ? "" : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  let s = v == null ? "" : String(v);
+  // Spreadsheets run cells starting with these as formulas. Plain phone
+  // numbers and negative amounts are left alone.
+  if (/^\s*[=+\-@]|^[\t\r]/.test(s) && !/^(\+[\d\s().-]+((x|ext\.?)\s*\d+)?|-\d+(\.\d+)?)$/i.test(s)) {
+    s = `'${s}`;
+  }
+  return /[",;\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 export async function GET(req: Request) {

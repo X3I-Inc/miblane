@@ -9,6 +9,7 @@ import { BOOKING_STATUS_LABELS } from "@/lib/constants";
 import { formatCurrency, formatDateTime, toNumber } from "@/lib/utils";
 import { getDict } from "@/lib/i18n/get-lang";
 import type { Prisma } from "@prisma/client";
+import { requirePageSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,7 @@ export default async function BookingsPage({
 }: {
   searchParams: Promise<{ q?: string; status?: string; page?: string }>;
 }) {
+  await requirePageSession();
   const dict = await getDict();
   const sp = await searchParams;
   const q = sp.q?.trim() ?? "";

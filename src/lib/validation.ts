@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MIN_ADVANCE_HOURS } from "./constants";
+import { MIN_ADVANCE_HOURS, MIN_GRATUITY_PCT, MAX_GRATUITY_PCT } from "./constants";
 
 const MIN_ADVANCE_MS = MIN_ADVANCE_HOURS * 60 * 60 * 1000;
 
@@ -63,15 +63,11 @@ export const createBookingSchema = z
 
     pickup: placeSchema,
     dropoff: placeSchema.optional(),
-    stops: z.array(placeSchema).max(6).optional(),
-
     pickupAt: z.string().min(1, "Pickup date/time is required"),
     hours: z.number().int().min(1).max(24).optional(),
 
     isRoundTrip: z.boolean().default(false),
     returnAt: z.string().optional(),
-    returnPickup: z.string().optional(),
-    returnDropoff: z.string().optional(),
 
     flightNumber: z.string().max(12).optional(),
     airline: z.string().max(60).optional(),
@@ -92,13 +88,27 @@ export const createBookingSchema = z
     customerEmail: z.string().email("Valid email required"),
     customerPhone: z.string().min(7, "Valid phone required").max(30),
 
-    paymentType: z.enum(["DEPOSIT", "FULL"]).default("FULL"),
+    // DEPOSIT still exists for older bookings, but can't be bought any more.
+    paymentType: z
+      .enum(["DEPOSIT", "FULL"])
+      .refine((v): boolean => v === "FULL", "Full payment is required")
+      .default("FULL"),
+
+    gratuityPct: z
+      .number({ message: "Please choose a tip (refresh the page if you don't see tip options)" })
+      .min(MIN_GRATUITY_PCT, `Tip must be at least ${MIN_GRATUITY_PCT * 100}%`)
+      .max(MAX_GRATUITY_PCT, "Tip is too high"),
   })
   .refine(
     (d) => (d.bookingType === "HOURLY" ? !!d.hours : !!d.dropoff?.address),
     { message: "Drop-off is required", path: ["dropoff"] },
   )
-  .refine((d) => (d.isRoundTrip ? !!d.returnAt : true), {
+  // Price follows bookingType, so the return leg has to follow it too.
+  .refine((d) => !d.isRoundTrip || d.bookingType === "ROUND_TRIP", {
+    message: "Please choose Round Trip to book a return",
+    path: ["isRoundTrip"],
+  })
+  .refine((d) => (d.bookingType === "ROUND_TRIP" ? !!d.returnAt : true), {
     message: "Return date/time is required for round trips",
     path: ["returnAt"],
   })
@@ -112,7 +122,7 @@ export const createBookingSchema = z
   })
   .refine(
     (d) =>
-      d.isRoundTrip && d.returnAt
+      d.bookingType === "ROUND_TRIP" && d.returnAt
         ? new Date(d.returnAt).getTime() > new Date(d.pickupAt).getTime()
         : true,
     { message: "Return date/time must be after pickup", path: ["returnAt"] },

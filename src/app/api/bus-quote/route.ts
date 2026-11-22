@@ -61,7 +61,7 @@ export async function POST(req: Request) {
       d.isRoundTrip && returnAt ? `Return: ${returnAt.toLocaleString("en-US")}` : null,
       `Passengers: ${d.passengers}`,
       `Luggage: ${d.luggage}`,
-      d.estimatedTotal != null ? `Estimated fare: $${d.estimatedTotal.toFixed(2)}` : null,
+      d.estimatedTotal != null ? `Estimated fare (unverified, sent by browser): $${d.estimatedTotal.toFixed(2)}` : null,
       d.specialRequests ? `Special requests: ${d.specialRequests}` : null,
     ].filter(Boolean);
 
@@ -100,7 +100,7 @@ export async function POST(req: Request) {
   } catch (err) {
     console.error("[bus-quote] error", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Unable to submit quote request" },
+      { error: "Unable to submit quote request. Please try again or contact us." },
       { status: 500 },
     );
   }

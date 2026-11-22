@@ -219,20 +219,20 @@ export function calculateQuote(
     subtotal += fee;
   }
 
-  // Luggage assistance
+  // Sold as "Meet & Greet"; the field and rule keep their original name.
   if (input.luggageAssistance) {
     const rule = findRule(rules, "LUGGAGE_ASSISTANCE", cls);
     const fee = rule?.value ?? 40;
-    lineItems.push({ key: "luggage_assistance", label: "Luggage assistance", amount: fee });
+    lineItems.push({ key: "luggage_assistance", label: "Meet & Greet", amount: fee });
     subtotal += fee;
   }
 
-  // Traveling with a child (booster/infant seat counts are informational
+  // Child seat (booster/infant seat counts are informational
   // only — don't affect price)
   if (input.travelingWithChild) {
     const rule = findRule(rules, "CHILD_SEAT", cls);
     const fee = rule?.value ?? 40;
-    lineItems.push({ key: "child_seat", label: "Traveling with a child", amount: fee });
+    lineItems.push({ key: "child_seat", label: "Child seat", amount: fee });
     subtotal += fee;
   }
 

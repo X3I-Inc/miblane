@@ -4,10 +4,12 @@ import { Badge } from "@/components/ui/badge";
 import { LeadStatusSelect } from "@/components/admin/lead-row";
 import { formatDateTime } from "@/lib/utils";
 import { getDict } from "@/lib/i18n/get-lang";
+import { requirePageSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminLeadsPage() {
+  await requirePageSession();
   const dict = await getDict();
   const leads = await prisma.contactLead.findMany({ orderBy: { createdAt: "desc" } });
 

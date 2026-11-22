@@ -30,6 +30,11 @@ export interface EmailBooking {
   travelingWithChild?: boolean;
   boosterSeatCount?: number;
   infantSeatCount?: number;
+  /** Add-on names as they were sold, so emails match the booking's invoice. */
+  luggageAssistanceLabel?: string;
+  childSeatLabel?: string;
+  /** Staff-only; only the admin notification renders it. */
+  priceReview?: string;
 }
 
 const GOLD = "#b79b64";
@@ -82,13 +87,13 @@ function rideDetails(b: EmailBooking): string {
   rows.push(["Vehicle", b.vehicleName]);
   rows.push(["Passengers", String(b.passengers)]);
   if (b.flightNumber) rows.push(["Flight", b.flightNumber]);
-  if (b.meetAndGreet) rows.push(["Meet & greet", "Included"]);
-  if (b.luggageAssistance) rows.push(["Luggage assistance", "Included"]);
+  if (b.meetAndGreet) rows.push(["Meet & greet (in-terminal)", "Included"]);
+  if (b.luggageAssistance) rows.push([b.luggageAssistanceLabel ?? "Meet & Greet", "Included"]);
   if (b.travelingWithChild) {
     const seats: string[] = [];
     if (b.boosterSeatCount) seats.push(`${b.boosterSeatCount} booster`);
     if (b.infantSeatCount) seats.push(`${b.infantSeatCount} infant`);
-    rows.push(["Traveling with a child", seats.length ? seats.join(", ") : "Yes"]);
+    rows.push([b.childSeatLabel ?? "Child seat", seats.length ? seats.join(", ") : "Yes"]);
   }
 
   return `<table style="width:100%;border-collapse:collapse;margin:20px 0;">
@@ -235,6 +240,7 @@ export function adminNotificationEmail(b: EmailBooking) {
   const body = `
     ${heading("New booking — pending confirmation")}
     <p style="color:#555;line-height:1.6;">A new reservation has been paid and is awaiting your confirmation.</p>
+    ${b.priceReview ? `<p style="color:#b91c1c;font-size:14px;font-weight:600;">Fare check needed: ${esc(b.priceReview)}</p>` : ""}
     ${rideDetails(b)}
     <p style="font-size:14px;">Customer: <strong>${esc(b.customerName)}</strong> · ${esc(b.customerEmail)}${b.customerPhone ? ` · ${esc(b.customerPhone)}` : ""}</p>
     <div style="margin-top:12px;">
@@ -264,7 +270,7 @@ export interface BusQuoteEmailData {
   estimatedTotal?: number | null;
 }
 
-function busQuoteDetails(q: BusQuoteEmailData): string {
+function busQuoteDetails(q: BusQuoteEmailData, forStaff = false): string {
   const rows: [string, string][] = [
     ["Bus", q.vehicleName],
     ["Service", q.bookingType.replace(/_/g, " ")],
@@ -276,7 +282,11 @@ function busQuoteDetails(q: BusQuoteEmailData): string {
   if (q.isRoundTrip && q.returnAt) rows.push(["Return", formatDateTime(q.returnAt)]);
   rows.push(["Passengers", String(q.passengers)]);
   rows.push(["Luggage", String(q.luggage)]);
-  if (q.estimatedTotal != null) rows.push(["Estimated fare", formatCurrency(q.estimatedTotal)]);
+  if (q.estimatedTotal != null) {
+    // The figure comes from the customer's browser, so staff shouldn't quote from it.
+    const label = forStaff ? "Estimated fare (unverified)" : "Estimated fare";
+    rows.push([label, formatCurrency(q.estimatedTotal)]);
+  }
 
   return `<table style="width:100%;border-collapse:collapse;margin:20px 0;">
     ${rows
@@ -292,7 +302,7 @@ function busQuoteDetails(q: BusQuoteEmailData): string {
 export function busQuoteAdminEmail(q: BusQuoteEmailData) {
   const body = `
     ${heading("New charter bus quote request")}
-    ${busQuoteDetails(q)}
+    ${busQuoteDetails(q, true)}
     <p style="font-size:14px;">Customer: <strong>${esc(q.customerName)}</strong> · ${esc(q.customerEmail)} · ${esc(q.customerPhone)}</p>
     ${q.specialRequests ? `<div style="background:#faf8f3;border:1px solid #eee;border-radius:8px;padding:16px;color:#333;line-height:1.6;margin-top:12px;">${esc(q.specialRequests)}</div>` : ""}
   `;
