@@ -134,6 +134,7 @@ const PLACE_REVIEW: Record<PlaceCheck, string> = {
   fallback:
     "was looked up without Google Places, so it may lack the venue name and the airport fee may be wrong",
   typed: "was typed because suggestions weren't working, and Google chose the closest match",
+  inexact: "was only partly matched by Google, so the distance may be wrong",
   unverified: "couldn't be verified because Google Maps was down, and is shown as the customer wrote it",
 };
 

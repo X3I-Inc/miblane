@@ -32,6 +32,10 @@ const TURKISH: [RegExp, string][] = [
     "öneriler çalışmadığı için elle yazıldı ve Google en yakın eşleşmeyi seçti. Onaylamadan önce kontrol edin.",
   ],
   [
+    /was only partly matched by Google, so the distance may be wrong\. Check it before confirming\./g,
+    "Google tarafından yalnızca kısmen eşleştirildi, bu yüzden mesafe yanlış olabilir. Onaylamadan önce kontrol edin.",
+  ],
+  [
     /couldn't be verified because Google Maps was down, and is shown as the customer wrote it\. Check it before confirming\./g,
     "Google Maps çalışmadığı için doğrulanamadı ve müşterinin yazdığı şekilde gösteriliyor. Onaylamadan önce kontrol edin.",
   ],

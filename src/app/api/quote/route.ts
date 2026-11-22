@@ -7,6 +7,8 @@ import { rateLimit, getClientIp } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+// Waiting out a Google outage before falling back can take over 10 seconds.
+export const maxDuration = 30;
 
 function tooManyRequests() {
   return NextResponse.json(

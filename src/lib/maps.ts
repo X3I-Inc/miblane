@@ -18,6 +18,19 @@ export interface RouteResult {
   source: "google" | "estimate";
 }
 
+/**
+ * True for an ID that just names one of Google's places ("ChIJ..."). Others
+ * are built from parts (a house number, streets, a city, coordinates) that
+ * anyone can recombine, and then Google's address and location for them can
+ * be miles apart. Those may never be priced by the ID.
+ */
+export function isFeatureId(placeId: string): boolean {
+  if (!/^ChIJ[A-Za-z0-9_-]{23}$/.test(placeId)) return false;
+  const bytes = Buffer.from(placeId, "base64url");
+  // Two fixed 64-bit numbers, and no room for anything else.
+  return bytes.length === 20 && bytes[11] === 0x11;
+}
+
 interface RouteEnd {
   placeId?: string;
   location?: LatLng;
@@ -107,8 +120,9 @@ export async function getRoute(origin: RouteEnd, dest: RouteEnd): Promise<RouteR
   if (!key) return estimateRoute(o, d);
 
   let found = await lookupRoute(`${o.lat},${o.lng}`, `${d.lat},${d.lng}`, key);
-  if (found.state === "rejected" && origin.placeId && dest.placeId) {
-    found = await lookupRoute(`place_id:${origin.placeId}`, `place_id:${dest.placeId}`, key);
+  const [fromId, toId] = [origin.placeId, dest.placeId];
+  if (found.state === "rejected" && fromId && toId && isFeatureId(fromId) && isFeatureId(toId)) {
+    found = await lookupRoute(`place_id:${fromId}`, `place_id:${toId}`, key);
   }
 
   if (found.state === "ok") return found.route;

@@ -45,12 +45,11 @@ export async function GET(req: Request) {
   });
 
   const headers = [
-    "Reference", "Status", "Type", "Created", "Pickup Time",
+    "Reference", "Status", "Type", "Created", "Pickup Time (pickup location)",
     "Customer", "Email", "Phone", "Pickup", "Dropoff",
     "Vehicle", "Driver", "Passengers", "Luggage",
     "Subtotal", "Gratuity", "Taxes", "Total", "Paid", "Flight",
-    // "Pickup Time" and "Return Time" are local to each location.
-    "Pickup Time (San Francisco)", "Return Time", "Return Time (San Francisco)",
+    "Pickup Time (San Francisco)", "Return Time (drop-off location)", "Return Time (San Francisco)",
   ];
 
   const rows = bookings.map((b) => {

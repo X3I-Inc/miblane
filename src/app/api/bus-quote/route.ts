@@ -58,7 +58,13 @@ export async function POST(req: Request) {
     }
     const { vehicle, breakdown } = await generateQuote(trip, d.vehicleId, {
       meetAndGreet: d.meetAndGreet,
+      luggageAssistance: d.luggageAssistance,
+      travelingWithChild: d.travelingWithChild,
     });
+    const addOns = breakdown.lineItems
+      .filter((item) => ["meet_greet", "luggage_assistance", "child_seat"].includes(item.key))
+      .map((item) => item.label)
+      .join(", ");
 
     const returnAt = trip.returnAt ? new Date(trip.returnAt) : null;
     const review = getTripReview(trip);
@@ -75,6 +81,7 @@ export async function POST(req: Request) {
       returnTime ? `Return pickup: ${staffTime(returnTime)}` : null,
       `Passengers: ${d.passengers}`,
       `Luggage: ${d.luggage}`,
+      addOns ? `Add-ons: ${addOns}` : null,
       `Estimated fare (distance not included): $${breakdown.total.toFixed(2)}`,
       review ? `Address check needed: ${review}` : null,
       d.specialRequests ? `Special requests: ${d.specialRequests}` : null,
@@ -106,6 +113,7 @@ export async function POST(req: Request) {
       returnAt,
       passengers: d.passengers,
       luggage: d.luggage,
+      addOns,
       specialRequests: d.specialRequests,
       estimatedTotal: breakdown.total,
       addressReview: review,

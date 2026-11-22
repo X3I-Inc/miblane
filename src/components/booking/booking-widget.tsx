@@ -113,6 +113,10 @@ export function BookingWidget({
   const [error, setError] = useState<string | null>(null);
   /** Which address was typed but not picked. */
   const [unpicked, setUnpicked] = useState<"pickup" | "drop-off" | null>(null);
+  /** Picked suggestions Google gave no details for. Those may go as typed. */
+  const [failedPicks, setFailedPicks] = useState<string[]>([]);
+  /** The trip is fixed while suggestions are checked, or an edit would be lost. */
+  const [checking, setChecking] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const set = <K extends keyof BookingDraft>(key: K, val: BookingDraft[K]) =>
@@ -136,10 +140,12 @@ export function BookingWidget({
 
   const setPickup = (p: PlaceValue) => {
     setUnpicked(null);
+    if (p.detailsFailed) setFailedPicks((picks) => [...picks, p.address]);
     setDraft((d) => ({ ...d, pickupAddress: p.address, pickupPlaceId: p.placeId }));
   };
   const setDropoff = (p: PlaceValue) => {
     setUnpicked(null);
+    if (p.detailsFailed) setFailedPicks((picks) => [...picks, p.address]);
     setDraft((d) => ({ ...d, dropoffAddress: p.address, dropoffPlaceId: p.placeId }));
   };
 
@@ -191,17 +197,25 @@ export function BookingWidget({
     }
 
     setLoading(true);
-    const pickupUnpicked = !draft.pickupPlaceId;
-    const dropoffUnpicked = !isHourly && !draft.dropoffPlaceId;
-    let typedPlaces = false;
-    if (pickupUnpicked || dropoffUnpicked) {
+    const toPick = (
+      [
+        ["pickup", draft.pickupAddress, draft.pickupPlaceId],
+        ["drop-off", isHourly ? "" : draft.dropoffAddress, draft.dropoffPlaceId],
+      ] as const
+    ).filter(([, text, placeId]) => text && !placeId);
+    const typedPlaces = toPick.length > 0;
+
+    const notPicked = toPick.find(([, text]) => !failedPicks.includes(text));
+    if (notPicked) {
       // Never pick for them: the first suggestion for "OAK" is the city, not the airport.
-      if (await suggestionsWork(pickupUnpicked ? draft.pickupAddress : draft.dropoffAddress)) {
+      setChecking(true);
+      const working = await suggestionsWork(notPicked[1]);
+      setChecking(false);
+      if (working) {
         setLoading(false);
-        setUnpicked(pickupUnpicked ? "pickup" : "drop-off");
+        setUnpicked(notPicked[0]);
         return;
       }
-      typedPlaces = true;
     }
     router.push(`/book?${draftToParams({ ...draft, typedPlaces }).toString()}`);
   };
@@ -228,6 +242,7 @@ export function BookingWidget({
                 <button
                   key={t.value}
                   type="button"
+                  disabled={checking}
                   onClick={() => {
                     set("type", t.value);
                     onTypeChange?.(t.value);
@@ -247,7 +262,7 @@ export function BookingWidget({
           </div>
         )}
 
-        <div className="space-y-2.5 pt-4">
+        <fieldset disabled={checking} className="min-w-0 space-y-2.5 pt-4">
           {/* From / Dropoff grouped with swap */}
           <div className="relative">
             <div className="divide-y rounded-xl bg-secondary/70">
@@ -391,7 +406,7 @@ export function BookingWidget({
           <p className="pt-0.5 text-center text-[11px] text-muted-foreground">
             Instant fixed quote · No account needed · Free cancellation up to 24h
           </p>
-        </div>
+        </fieldset>
       </div>
     </MapsProvider>
   );

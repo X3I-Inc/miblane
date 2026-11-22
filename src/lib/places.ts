@@ -4,7 +4,7 @@ import { PublicError } from "./errors";
 import { AIRPORTS, SERVICE_AREA_BOUNDS, isAirportPlace } from "./constants";
 import { formatPlaceAddress } from "./place-address";
 import { isTimeZone } from "./trip-time";
-import type { LatLng } from "./maps";
+import { isFeatureId, type LatLng } from "./maps";
 
 /** What the browser may send about a place. */
 export interface PlaceInput {
@@ -17,7 +17,7 @@ export interface PlaceInput {
   typed?: boolean;
 }
 
-export type PlaceCheck = "fallback" | "typed" | "unverified";
+export type PlaceCheck = "fallback" | "typed" | "inexact" | "unverified";
 
 /** A place as the server resolved it. */
 export interface TripPlace {
@@ -43,6 +43,8 @@ interface FoundPlace {
   location: LatLng;
   types: string[];
   timeZone?: string;
+  /** Google could only match part of the text. */
+  partial?: boolean;
 }
 
 type Lookup<T> =
@@ -52,13 +54,51 @@ type Lookup<T> =
   /** Google didn't answer usefully: outage, quota, or key problem. */
   | { state: "unavailable" };
 
-const LOOKUP_TIMEOUT_MS = 5000;
+const LOOKUP_TIMEOUT_MS = 4000;
 
-/** Always resolvable; tells a real outage from input that upsets Google. */
+/** Always resolvable. */
 const CONTROL_PLACE_ID = "ChIJVVVVVYx3j4ARP-3NGldc8qQ"; // SFO
 
 const NOT_FOUND =
   "We couldn't find one of these addresses. Please pick it from the suggestions again, or contact us for a quote.";
+
+const PLACE_FIELDS = [
+  "displayName",
+  "formattedAddress",
+  "addressComponents",
+  "location",
+  "types",
+  "timeZone",
+];
+
+interface PlacesApiPlace {
+  id?: string;
+  displayName?: { text?: string };
+  formattedAddress?: string;
+  addressComponents?: { longText?: string; shortText?: string; types?: string[] }[];
+  location?: { latitude?: number; longitude?: number };
+  types?: string[];
+  timeZone?: { id?: string };
+}
+
+function fromPlacesApi(place: PlacesApiPlace): FoundPlace | null {
+  const { latitude, longitude } = place.location ?? {};
+  // Without an address the driver would only get a name.
+  if (!place.formattedAddress || latitude == null || longitude == null) return null;
+  return {
+    name: place.displayName?.text,
+    formatted_address: place.formattedAddress,
+    address_components: (place.addressComponents ?? []).map((c) => ({
+      long_name: c.longText ?? "",
+      short_name: c.shortText ?? c.longText ?? "",
+      // Google leaves this out on some components (the Ferry Building's).
+      types: c.types ?? [],
+    })),
+    location: { lat: latitude, lng: longitude },
+    types: place.types ?? [],
+    timeZone: place.timeZone?.id,
+  };
+}
 
 /** Google Places API (New). regionCode makes the text identical to what the
  * autocomplete widget shows; without it most addresses gain ", USA". Check
@@ -68,39 +108,15 @@ async function placeDetails(placeId: string, key: string): Promise<Lookup<FoundP
     const res = await fetch(
       `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?languageCode=en&regionCode=US`,
       {
-        headers: {
-          "X-Goog-Api-Key": key,
-          "X-Goog-FieldMask": "displayName,formattedAddress,addressComponents,location,types,timeZone",
-        },
+        headers: { "X-Goog-Api-Key": key, "X-Goog-FieldMask": PLACE_FIELDS.join(",") },
         cache: "no-store",
         signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
       },
     );
     const data = await res.json();
     if (res.ok) {
-      const { latitude, longitude } = data.location ?? {};
-      // Without an address the driver would only get a name.
-      if (!data.formattedAddress || latitude == null || longitude == null) {
-        return { state: "rejected" };
-      }
-      return {
-        state: "ok",
-        value: {
-          name: data.displayName?.text,
-          formatted_address: data.formattedAddress,
-          address_components: (data.addressComponents ?? []).map(
-            (c: { longText?: string; shortText?: string; types?: string[] }) => ({
-              long_name: c.longText ?? "",
-              short_name: c.shortText ?? c.longText ?? "",
-              // Google leaves this out on some components (the Ferry Building's).
-              types: c.types ?? [],
-            }),
-          ),
-          location: { lat: latitude, lng: longitude },
-          types: data.types ?? [],
-          timeZone: data.timeZone?.id,
-        },
-      };
+      const found = fromPlacesApi(data);
+      return found ? { state: "ok", value: found } : { state: "rejected" };
     }
     // A bad key is also a 400, so only trust one that names the place ID.
     if (
@@ -112,6 +128,50 @@ async function placeDetails(placeId: string, key: string): Promise<Lookup<FoundP
     console.error(`[places] details unavailable (${data.error?.status ?? res.status})`);
   } catch {
     console.error("[places] details request failed");
+  }
+  return { state: "unavailable" };
+}
+
+/** Stands in for Geocoding when that alone is down. */
+async function searchText(
+  text: string,
+  key: string,
+): Promise<Lookup<FoundPlace & { placeId: string }>> {
+  const { south, west, north, east } = SERVICE_AREA_BOUNDS;
+  try {
+    const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": key,
+        "X-Goog-FieldMask": ["id", ...PLACE_FIELDS].map((f) => `places.${f}`).join(","),
+      },
+      body: JSON.stringify({
+        textQuery: text,
+        languageCode: "en",
+        regionCode: "US",
+        pageSize: 1,
+        locationBias: {
+          rectangle: {
+            low: { latitude: south, longitude: west },
+            high: { latitude: north, longitude: east },
+          },
+        },
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      const first: PlacesApiPlace | undefined = data.places?.[0];
+      const found = first && fromPlacesApi(first);
+      return found && first.id
+        ? { state: "ok", value: { ...found, placeId: first.id } }
+        : { state: "rejected" };
+    }
+    console.error(`[places] text search unavailable (${data.error?.status ?? res.status})`);
+  } catch {
+    console.error("[places] text search request failed");
   }
   return { state: "unavailable" };
 }
@@ -140,6 +200,7 @@ async function geocode(
           address_components: found.address_components ?? [],
           location: found.geometry.location,
           types: found.types ?? [],
+          partial: !!found.partial_match,
         },
       };
     }
@@ -166,9 +227,7 @@ const STATE_TIME_ZONES: Record<string, string> = {
 
 function timeZoneOf(found: FoundPlace): string | undefined {
   if (isTimeZone(found.timeZone)) return found.timeZone;
-  const state = found.address_components.find((c) =>
-    c.types.includes("administrative_area_level_1"),
-  )?.short_name;
+  const state = stateOf(found);
   return Object.keys(STATE_TIME_ZONES).find(
     (zone) => !!state && STATE_TIME_ZONES[zone].split(" ").includes(state),
   );
@@ -200,42 +259,72 @@ function toTripPlace(found: FoundPlace, placeId: string, checks: PlaceCheck[]): 
   };
 }
 
+function stateOf(found: FoundPlace): string | undefined {
+  return found.address_components.find((c) => c.types.includes("administrative_area_level_1"))
+    ?.short_name;
+}
+
+/** Where Google puts this text, as a map app would for the driver. */
+async function findByText(
+  text: string,
+  key: string,
+): Promise<Lookup<FoundPlace & { placeId: string }>> {
+  const { south, west, north, east } = SERVICE_AREA_BOUNDS;
+  const found = await geocode(
+    { address: text, components: "country:US", bounds: `${south},${west}|${north},${east}` },
+    key,
+  );
+  return found.state === "unavailable" ? searchText(text, key) : found;
+}
+
+/** Tells a real outage from input that upsets Google, which mustn't buy the
+ * fixed estimate. */
+async function googleAnswers(key: string): Promise<boolean> {
+  const controls = await Promise.all([
+    placeDetails(CONTROL_PLACE_ID, key),
+    geocode({ place_id: CONTROL_PLACE_ID }, key),
+  ]);
+  return controls.some((lookup) => lookup.state !== "unavailable");
+}
+
 /**
  * Turns the customer's choice into the address and location we price and
- * dispatch. Both always come from Google, never from the browser.
+ * dispatch. Both always come from Google, never from the browser, and always
+ * describe the same spot:
+ *  - an ID naming one of Google's places gives both;
+ *  - any other ID gives only the address, and that text is then located
+ *    (see isFeatureId).
  *
  * When Google is down the booking still goes through, flagged for staff:
  *  - Places down: Geocoding resolves the same ID, minus the venue name;
+ *  - Geocoding down: Places Text Search locates text instead;
  *  - everything down: there is no location, so the route is a fixed estimate
  *    and the text is saved marked as unverified.
  */
 export async function resolvePlace(input: PlaceInput): Promise<TripPlace> {
-  const key = env.googleMapsServerKey;
-  const unverified: TripPlace = {
-    address: `Unverified: ${input.text}`.slice(0, 300),
-    isAirport: false,
+  const unverified = (text: string): TripPlace => ({
+    address: `Unverified: ${text}`.slice(0, 300),
+    // Only the text is left to spot an airport with.
+    isAirport: !!isAirportPlace(text),
     checks: ["unverified"],
-  };
-  if (!key) return unverified;
+  });
+  const key = env.googleMapsServerKey;
+  if (!key) return unverified(input.text);
 
   let { placeId } = input;
   const checks: PlaceCheck[] = [];
   let found: FoundPlace | undefined;
 
   if (!placeId) {
-    const { south, west, north, east } = SERVICE_AREA_BOUNDS;
     // Geocoding reads a bare "OAK" as a precinct in Nebraska.
     const airport = AIRPORTS.find(({ code }) =>
       new RegExp(`^${code}( airport)?$`, "i").test(input.text),
     );
-    const search = (address: string) =>
-      geocode(
-        { address, components: "country:US", bounds: `${south},${west}|${north},${east}` },
-        key,
-      );
-    let typed = await search(airport?.place ?? input.text);
+    let typed = await findByText(airport?.place ?? input.text, key);
     const trimmed = withoutTrailingNote(input.text);
-    if (typed.state === "rejected" && trimmed !== input.text) typed = await search(trimmed);
+    if (typed.state === "rejected" && trimmed !== input.text) {
+      typed = await findByText(trimmed, key);
+    }
     if (typed.state === "rejected") throw new PublicError(NOT_FOUND);
     if (typed.state === "ok") {
       found = typed.value;
@@ -246,21 +335,43 @@ export async function resolvePlace(input: PlaceInput): Promise<TripPlace> {
 
   if (placeId) {
     const details = await placeDetails(placeId, key);
-    if (details.state === "ok") return toTripPlace(details.value, placeId, checks);
-    if (details.state === "rejected" && !found) throw new PublicError(NOT_FOUND);
-
-    if (!found) {
-      const byId = await geocode({ place_id: placeId }, key);
-      if (byId.state === "rejected") throw new PublicError(NOT_FOUND);
-      if (byId.state === "ok") found = byId.value;
+    if (details.state === "ok") {
+      found = details.value;
+    } else {
+      if (details.state === "rejected" && !found) throw new PublicError(NOT_FOUND);
+      if (!found) {
+        const byId = await geocode({ place_id: placeId }, key);
+        if (byId.state === "rejected") throw new PublicError(NOT_FOUND);
+        if (byId.state === "ok") found = byId.value;
+      }
+      if (found) checks.push("fallback");
     }
-    if (found) return toTripPlace(found, placeId, [...checks, "fallback"]);
   }
 
-  // Otherwise crafted input that makes Google error would buy the fixed estimate.
-  if ((await geocode({ place_id: CONTROL_PLACE_ID }, key)).state === "ok") {
-    throw new PublicError(NOT_FOUND);
+  if (found && placeId) {
+    if (isFeatureId(placeId)) return toTripPlace(found, placeId, checks);
+
+    const text = found.formatted_address;
+    const located = await findByText(text, key);
+    if (located.state === "rejected") throw new PublicError(NOT_FOUND);
+    if (located.state === "ok") {
+      const at = located.value;
+      if (at.partial) checks.push("inexact");
+      return toTripPlace(
+        {
+          ...at,
+          // Its own first part, as the ID's name could be another place's.
+          name: text.split(",")[0],
+          formatted_address: text,
+          timeZone: at.timeZone ?? (stateOf(at) === stateOf(found) ? found.timeZone : undefined),
+        },
+        placeId,
+        checks,
+      );
+    }
   }
+
+  if (await googleAnswers(key)) throw new PublicError(NOT_FOUND);
   console.error("[places] Google Maps is down; saving an unverified address");
-  return unverified;
+  return unverified(found?.formatted_address ?? input.text);
 }

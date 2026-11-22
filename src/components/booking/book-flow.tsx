@@ -344,7 +344,11 @@ export function BookFlow() {
   const sp = useSearchParams();
   const draft = useMemo(() => paramsToDraft(sp), [sp]);
   const missingTrip = !draft.pickupAddress.trim() || !draft.pickupAt;
-  const [recovering, setRecovering] = useState(missingTrip);
+  // A link that names a trip but can't be used (one from before times were
+  // local, say) is edited. Only a URL that lost its trip restores the saved one.
+  const namesTrip = !!draft.pickupAddress.trim();
+  const [recovering, setRecovering] = useState(missingTrip && !namesTrip);
+  const [editParams, setEditParams] = useState(namesTrip ? sp.toString() : "");
 
   const setPassengers = useCallback(
     (n: number) => {
@@ -455,6 +459,8 @@ export function BookFlow() {
   /** What the customer last saw, to tell them if a refresh changes it. */
   const shown = useRef<{ id: string; total: number } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Kept until a price is shown, in case another request overtakes the refresh. */
+  const refreshReason = useRef<RefreshReason | null>(null);
 
   const fetchQuotes = useCallback(
     async (refresh?: RefreshReason) => {
@@ -466,6 +472,7 @@ export function BookFlow() {
       setQuoteFailed(false);
 
       const options = JSON.parse(optionsKey);
+      if (refresh) refreshReason.current = refresh;
       const lookUp = () => {
         const trip = JSON.parse(tripKey);
         for (const place of [trip.pickup, trip.dropoff]) {
@@ -492,7 +499,7 @@ export function BookFlow() {
         if (held?.key !== tripKey || refresh === "QUOTE_EXPIRED") {
           json = await lookUp();
         } else if (held.expiresAt <= Date.now()) {
-          reason = "QUOTE_EXPIRED";
+          reason = refreshReason.current = "QUOTE_EXPIRED";
           json = await lookUp();
         } else {
           const { quote } = await held.ready;
@@ -502,12 +509,14 @@ export function BookFlow() {
           } catch (e) {
             if (!(e instanceof ApiError && e.code === "QUOTE_EXPIRED")) throw e;
             if (requestId !== quoteRequestId.current) return;
-            reason = "QUOTE_EXPIRED";
+            reason = refreshReason.current = "QUOTE_EXPIRED";
             json = await lookUp();
           }
         }
         if (requestId !== quoteRequestId.current) return;
 
+        reason ??= refreshReason.current ?? undefined;
+        refreshReason.current = null;
         if (reason) {
           const after = json.quotes.find((q) => q.vehicle.id === before?.id);
           // Only a refresh on its own keeps the same options, so only then do totals compare.
@@ -569,6 +578,11 @@ export function BookFlow() {
   // giving up and showing the "start over" screen.
   useEffect(() => {
     if (!missingTrip) return;
+    if (namesTrip) {
+      setRecovering(false);
+      setEditParams(sp.toString());
+      return;
+    }
     let stored: string | null = null;
     try {
       stored = sessionStorage.getItem(DRAFT_STORAGE_KEY);
@@ -580,6 +594,7 @@ export function BookFlow() {
       router.replace(`/book?${stored}`);
     } else {
       setRecovering(false);
+      setEditParams(stored ?? "");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [missingTrip]);
@@ -719,6 +734,8 @@ export function BookFlow() {
         quote: data.quote,
         vehicleId: selected.vehicle.id,
         meetAndGreet: form.meetAndGreet,
+        luggageAssistance: form.luggageAssistance,
+        travelingWithChild: form.travelingWithChild,
         passengers: draft.passengers,
         luggage: draft.luggage,
         specialRequests: form.specialRequests || undefined,
@@ -751,19 +768,20 @@ export function BookFlow() {
     return (
       <div className="mx-auto max-w-md py-24 text-center">
         <h2 className="font-serif text-2xl font-semibold">
-          We lost your trip details
+          {editParams ? "Please check your trip details" : "We lost your trip details"}
         </h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          This can happen after navigating back from payment. Please start
-          your booking again — it only takes a moment.
+          {editParams
+            ? "This trip was saved before we updated booking. Please choose its addresses and times again."
+            : "This can happen after navigating back from payment. Please start your booking again — it only takes a moment."}
         </p>
         <Button
           variant="gold"
           size="lg"
           className="mt-6"
-          onClick={() => router.push("/#book")}
+          onClick={() => router.push(editParams ? `/?${editParams}#book` : "/#book")}
         >
-          Start a new booking
+          {editParams ? "Edit trip details" : "Start a new booking"}
         </Button>
       </div>
     );

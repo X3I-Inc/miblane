@@ -295,6 +295,7 @@ export interface BusQuoteEmailData {
   returnAt?: Date | null;
   passengers: number;
   luggage: number;
+  addOns?: string;
   specialRequests?: string | null;
   estimatedTotal?: number | null;
   /** Staff-only; only the admin email renders it. */
@@ -312,6 +313,7 @@ function busQuoteDetails(q: BusQuoteEmailData, forStaff = false): string {
   if (q.hours) rows.push(["Duration", `${q.hours} hours`]);
   rows.push(["Passengers", String(q.passengers)]);
   rows.push(["Luggage", String(q.luggage)]);
+  if (q.addOns) rows.push(["Add-ons", q.addOns]);
   if (q.estimatedTotal != null) {
     // Buses aren't routed, so staff shouldn't quote from this figure.
     const label = forStaff ? "Estimated fare (distance not included)" : "Estimated fare";

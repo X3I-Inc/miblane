@@ -12,6 +12,8 @@ export interface PlaceValue {
   address: string;
   /** Set only by picking a suggestion. */
   placeId?: string;
+  /** A suggestion was picked, but Google didn't return its details. */
+  detailsFailed?: boolean;
 }
 
 export function AddressAutocomplete({
@@ -34,8 +36,15 @@ export function AddressAutocomplete({
   const handlePlaceChanged = () => {
     const place = acRef.current?.getPlace();
     if (!place) return;
-    // Pressing Enter on unpicked text gives a "place" holding only that text.
-    if (!place.place_id) return;
+    if (!place.place_id) {
+      // Enter on unpicked text gives a "place" holding only that text. Any
+      // other text is a pick whose details lookup failed.
+      const picked = place.name?.trim();
+      if (picked && picked !== value.address.trim()) {
+        onChange({ address: picked, detailsFailed: true });
+      }
+      return;
+    }
     onChange({
       address: formatPlaceAddress(place) || value.address,
       placeId: place.place_id,

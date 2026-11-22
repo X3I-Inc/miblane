@@ -127,7 +127,7 @@ export type CreateBookingInput = z.infer<typeof createBookingSchema>;
 export const busQuoteRequestSchema = z.object({
   quote: quoteTokenSchema,
   vehicleId: z.string().min(1, "Please select a bus"),
-  meetAndGreet: addOnsSchema.meetAndGreet,
+  ...addOnsSchema,
 
   passengers: z.number().int().min(1).max(60),
   luggage: z.number().int().min(0).max(60),
