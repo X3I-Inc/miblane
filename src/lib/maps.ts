@@ -6,6 +6,7 @@
 
 import { env } from "./env";
 import { PublicError } from "./errors";
+import { AIRPORTS, SERVICE_AREA_BOUNDS } from "./constants";
 
 export interface LatLng {
   lat: number;
@@ -164,6 +165,34 @@ function withoutTrailingNote(value: string): string {
 }
 
 /**
+ * Distance Matrix can't place some plain names ("Napa", "Dublin", "OAK") that
+ * mean something obvious here. Only used after it has rejected the text.
+ */
+async function resolveTypedPlace(text: string, key: string): Promise<string | null> {
+  const airport = AIRPORTS.find((a) => new RegExp(`^${a.code}( airport)?$`, "i").test(text));
+  if (airport) return airport.place;
+
+  const { south, west, north, east } = SERVICE_AREA_BOUNDS;
+  const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
+  url.searchParams.set("address", text);
+  // US only, like the suggestions box (otherwise "Dublin" is in Ireland).
+  url.searchParams.set("components", "country:US");
+  url.searchParams.set("bounds", `${south},${west}|${north},${east}`);
+  url.searchParams.set("key", key);
+  try {
+    const res = await fetch(url.toString(), { cache: "no-store", signal: AbortSignal.timeout(8000) });
+    const place = (await res.json())?.results?.[0];
+    if (!place?.geometry?.location) return null;
+    // A whole state or country means it didn't understand the text.
+    const types: string[] = place.types ?? [];
+    if (types.includes("country") || types.includes("administrative_area_level_1")) return null;
+    return `${place.geometry.location.lat},${place.geometry.location.lng}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Resolve a route between two points.
  *
  * lat/lng come from the browser and can be forged, while the driver goes to
@@ -204,6 +233,14 @@ export async function getRoute(
     const [shortFrom, shortTo] = [withoutTrailingNote(from), withoutTrailingNote(to)];
     if (typed.state === "rejected" && (shortFrom !== from || shortTo !== to)) {
       byAddress = await lookupRoute(shortFrom, shortTo, key);
+    }
+
+    if (byAddress.state === "rejected") {
+      const [foundFrom, foundTo] = await Promise.all([
+        resolveTypedPlace(shortFrom, key),
+        resolveTypedPlace(shortTo, key),
+      ]);
+      if (foundFrom && foundTo) byAddress = await lookupRoute(foundFrom, foundTo, key);
     }
 
     const pinRoute = byPin?.state === "ok" ? byPin.route : null;
