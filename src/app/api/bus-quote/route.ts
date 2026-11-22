@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { busQuoteRequestSchema } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
 import { generateQuote } from "@/lib/quote";
-import { getTripReview, readTripQuote } from "@/lib/trip-quote";
+import { getTimeZones, getTripReview, readTripQuote } from "@/lib/trip-quote";
+import { getTripTimes, staffTime } from "@/lib/trip-time";
 import { PublicError, StaleQuoteError } from "@/lib/errors";
 import { MIN_ADVANCE_HOURS } from "@/lib/constants";
 import { sendEmail } from "@/lib/email/send";
@@ -61,15 +62,17 @@ export async function POST(req: Request) {
 
     const returnAt = trip.returnAt ? new Date(trip.returnAt) : null;
     const review = getTripReview(trip);
+    const timeZones = getTimeZones(trip);
+    const [pickupTime, returnTime] = getTripTimes({ pickupAt, returnAt }, timeZones);
 
     const messageLines = [
       `Bus: ${vehicle.name}`,
       `Service: ${trip.bookingType.replace(/_/g, " ")}`,
       `Pickup: ${trip.pickup.address}`,
       trip.dropoff ? `Drop-off: ${trip.dropoff.address}` : null,
-      `Date/time: ${pickupAt.toLocaleString("en-US")}`,
+      `Pickup time: ${staffTime(pickupTime)}`,
       trip.hours ? `Duration: ${trip.hours} hours` : null,
-      returnAt ? `Return: ${returnAt.toLocaleString("en-US")}` : null,
+      returnTime ? `Return pickup: ${staffTime(returnTime)}` : null,
       `Passengers: ${d.passengers}`,
       `Luggage: ${d.luggage}`,
       `Estimated fare (distance not included): $${breakdown.total.toFixed(2)}`,
@@ -97,6 +100,7 @@ export async function POST(req: Request) {
       pickupAddress: trip.pickup.address,
       dropoffAddress: trip.dropoff?.address,
       pickupAt,
+      timeZones,
       hours: trip.hours,
       isRoundTrip: trip.bookingType === "ROUND_TRIP",
       returnAt,

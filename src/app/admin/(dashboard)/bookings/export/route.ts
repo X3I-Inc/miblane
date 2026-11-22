@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { toNumber, formatDateTime } from "@/lib/utils";
+import { getTripTimeZones } from "@/lib/trip-time";
 import { BOOKING_STATUS_LABELS } from "@/lib/constants";
 import type { Prisma } from "@prisma/client";
 
@@ -48,15 +49,19 @@ export async function GET(req: Request) {
     "Customer", "Email", "Phone", "Pickup", "Dropoff",
     "Vehicle", "Driver", "Passengers", "Luggage",
     "Subtotal", "Gratuity", "Taxes", "Total", "Paid", "Flight",
+    // "Pickup Time" and "Return Time" are local to each location.
+    "Pickup Time (San Francisco)", "Return Time", "Return Time (San Francisco)",
   ];
 
-  const rows = bookings.map((b) =>
-    [
+  const rows = bookings.map((b) => {
+    const zones = getTripTimeZones(b.quoteBreakdown);
+    const returnAt = b.isRoundTrip ? b.returnAt : null;
+    return [
       b.reference,
       BOOKING_STATUS_LABELS[b.status] ?? b.status,
       b.type,
       formatDateTime(b.createdAt),
-      formatDateTime(b.pickupAt),
+      formatDateTime(b.pickupAt, zones.pickup),
       b.customerName,
       b.customerEmail,
       b.customerPhone,
@@ -72,8 +77,11 @@ export async function GET(req: Request) {
       toNumber(b.total).toFixed(2),
       toNumber(b.amountPaid).toFixed(2),
       b.flightNumber ?? "",
-    ].map(csvCell).join(","),
-  );
+      formatDateTime(b.pickupAt),
+      returnAt ? formatDateTime(returnAt, zones.dropoff) : "",
+      returnAt ? formatDateTime(returnAt) : "",
+    ].map(csvCell).join(",");
+  });
 
   const csv = [headers.join(","), ...rows].join("\n");
   const filename = `miblane-bookings-${new Date().toISOString().slice(0, 10)}.csv`;

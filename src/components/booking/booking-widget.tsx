@@ -31,7 +31,8 @@ import {
   type BookingType,
 } from "@/lib/booking-draft";
 import { cn } from "@/lib/utils";
-import { useIsClient } from "@/lib/use-is-client";
+import { LOCAL_TIMES_NOTE, fromWallTime, timeZoneName, wallTimeIn } from "@/lib/trip-time";
+import { usePlaceTimeZone } from "./use-place-time-zone";
 
 const TABS: { value: BookingType; label: string }[] = [
   { value: "ONE_WAY", label: "One-way" },
@@ -40,29 +41,17 @@ const TABS: { value: BookingType; label: string }[] = [
 ];
 
 /**
- * pickupAt/returnAt are stored as full ISO instants (UTC), never a bare
- * "YYYY-MM-DDTHH:mm" string — a naive string means the customer's
- * browser (their local time) and the server (whatever timezone it
- * happens to run in) parse the *same* string as two different moments,
- * which was silently rejecting valid future bookings as "in the past".
- * splitDT/joinDT convert between that unambiguous instant and the
- * date/time picker's local wall-clock fields using the browser's own
- * timezone, so what the customer sees always matches what they typed.
+ * pickupAt/returnAt are the clock times at the pickup and at the drop-off,
+ * with no timezone. The server turns them into instants using each place's
+ * own zone, so the customer's browser timezone never matters, and changing
+ * a place keeps the time they chose.
  */
 function splitDT(v: string) {
-  if (!v) return { date: "", time: "" };
-  const d = new Date(v);
-  if (Number.isNaN(d.getTime())) return { date: "", time: "" };
-  const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  const time = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const [date = "", time = ""] = v.split("T");
   return { date, time };
 }
 function joinDT(date: string, time: string) {
-  if (!date) return "";
-  const [y, m, d] = date.split("-").map(Number);
-  const [hh, mm] = (time || "12:00").split(":").map(Number);
-  if (!y || !m || !d) return "";
-  return new Date(y, m - 1, d, hh || 0, mm || 0).toISOString();
+  return date ? `${date}T${time || "12:00"}` : "";
 }
 
 function CounterBox({
@@ -108,12 +97,6 @@ function CounterBox({
   );
 }
 
-/** Local (not UTC) yyyy-mm-dd for a Date — matches what the date picker expects. */
-function toDateInputValue(d: Date) {
-  const tz = d.getTimezoneOffset() * 60000;
-  return new Date(d.getTime() - tz).toISOString().slice(0, 10);
-}
-
 export function BookingWidget({
   controlledType,
   onTypeChange,
@@ -127,7 +110,6 @@ export function BookingWidget({
 } = {}) {
   const router = useRouter();
   const [draft, setDraft] = useState<BookingDraft>(initialDraft ?? emptyDraft());
-  const isClient = useIsClient();
   const [error, setError] = useState<string | null>(null);
   /** Which address was typed but not picked. */
   const [unpicked, setUnpicked] = useState<"pickup" | "drop-off" | null>(null);
@@ -176,9 +158,13 @@ export function BookingWidget({
   const isAirport = draft.type === "AIRPORT_TRANSFER";
   const isRoundTrip = draft.type === "ROUND_TRIP";
 
-  // Local wall-clock values, which only the browser knows.
-  const pickup = splitDT(isClient ? draft.pickupAt : "");
-  const ret = splitDT(isClient ? draft.returnAt : "");
+  const pickup = splitDT(draft.pickupAt);
+  const ret = splitDT(draft.returnAt);
+  const pickupZone = usePlaceTimeZone(draft.pickupPlaceId, draft.pickupAddress);
+  const dropoffZone = usePlaceTimeZone(
+    isRoundTrip ? draft.dropoffPlaceId : undefined,
+    draft.dropoffAddress,
+  );
 
   const submit = async () => {
     setError(null);
@@ -188,16 +174,20 @@ export function BookingWidget({
       return setError("Please enter a drop-off location.");
     if (!draft.pickupAt || !pickup.date) return setError("Please choose a pickup date and time.");
 
-    const pickupMs = new Date(draft.pickupAt).getTime();
-    if (Number.isNaN(pickupMs)) return setError("Please choose a valid pickup date and time.");
-    if (pickupMs < Date.now() + MIN_ADVANCE_HOURS * 60 * 60 * 1000)
+    // Until a zone is known, the server checks these against the real one.
+    const pickupTime = pickupZone ? fromWallTime(draft.pickupAt, pickupZone) : undefined;
+    if (pickupTime === null)
+      return setError("That pickup time doesn't exist there on that date (clocks change). Please choose another time.");
+    if (pickupTime && pickupTime.getTime() < Date.now() + MIN_ADVANCE_HOURS * 60 * 60 * 1000)
       return setError(`Bookings must be made at least ${MIN_ADVANCE_HOURS} hours in advance. Please choose a later pickup time.`);
 
     if (isRoundTrip) {
       if (!draft.returnAt || !ret.date) return setError("Please choose a return date and time.");
-      const returnMs = new Date(draft.returnAt).getTime();
-      if (Number.isNaN(returnMs)) return setError("Please choose a valid return date and time.");
-      if (returnMs <= pickupMs) return setError("Return date/time must be after pickup.");
+      const returnTime = dropoffZone ? fromWallTime(draft.returnAt, dropoffZone) : undefined;
+      if (returnTime === null)
+        return setError("That return time doesn't exist there on that date (clocks change). Please choose another time.");
+      if (pickupTime && returnTime && returnTime <= pickupTime)
+        return setError("Return date/time must be after pickup.");
     }
 
     setLoading(true);
@@ -216,7 +206,11 @@ export function BookingWidget({
     router.push(`/book?${draftToParams({ ...draft, typedPlaces }).toString()}`);
   };
 
-  const todayStr = toDateInputValue(new Date());
+  const todayAt = (zone?: string) => wallTimeIn(new Date(), zone).slice(0, 10);
+  const pickupToday = todayAt(pickupZone);
+  /** "Mountain Standard Time", for the date picked or else today. */
+  const zoneName = (wall: string, zone: string) =>
+    timeZoneName(fromWallTime(wall, zone) ?? new Date(), zone);
 
   return (
     <MapsProvider>
@@ -312,7 +306,8 @@ export function BookingWidget({
             <DateField
               label="Pickup date"
               value={pickup.date}
-              min={todayStr}
+              min={pickupToday}
+              today={pickupToday}
               onChange={(d) => set("pickupAt", joinDT(d, pickup.time))}
             />
             <TimeField
@@ -328,7 +323,8 @@ export function BookingWidget({
               <DateField
                 label="Return date"
                 value={ret.date}
-                min={pickup.date || todayStr}
+                min={pickup.date || todayAt(dropoffZone)}
+                today={todayAt(dropoffZone)}
                 onChange={(d) => set("returnAt", joinDT(d, ret.time))}
               />
               <TimeField
@@ -338,6 +334,14 @@ export function BookingWidget({
               />
             </div>
           )}
+
+          <p className="px-1 text-[11px] leading-snug text-muted-foreground" aria-live="polite">
+            {pickupZone && <>Pickup time is {zoneName(draft.pickupAt, pickupZone)}. </>}
+            {isRoundTrip && dropoffZone && (
+              <>Return time is {zoneName(draft.returnAt, dropoffZone)}, at the drop-off. </>
+            )}
+            {LOCAL_TIMES_NOTE}
+          </p>
 
           {/* Passengers / luggage */}
           <div className="grid grid-cols-2 gap-3">

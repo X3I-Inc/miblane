@@ -73,6 +73,11 @@ export interface Dict {
     previous: string;
     next: string;
   };
+  tripTime: {
+    pickupLocation: string;
+    dropoffLocation: string;
+    sanFrancisco: string;
+  };
   bookingDetail: {
     bookingTitle: (ref: string) => string;
     createdOn: string;
@@ -347,6 +352,11 @@ export const dictionaries: Record<Lang, Dict> = {
       page: (p, of) => `Page ${p} of ${of}`,
       previous: "Previous",
       next: "Next",
+    },
+    tripTime: {
+      pickupLocation: "pickup location",
+      dropoffLocation: "drop-off location",
+      sanFrancisco: "San Francisco time",
     },
     bookingDetail: {
       bookingTitle: (ref) => `Booking ${ref}`,
@@ -627,6 +637,11 @@ export const dictionaries: Record<Lang, Dict> = {
       page: (p, of) => `Sayfa ${p} / ${of}`,
       previous: "Önceki",
       next: "Sonraki",
+    },
+    tripTime: {
+      pickupLocation: "alış yeri",
+      dropoffLocation: "bırakış yeri",
+      sanFrancisco: "San Francisco saati",
     },
     bookingDetail: {
       bookingTitle: (ref) => `Rezervasyon ${ref}`,

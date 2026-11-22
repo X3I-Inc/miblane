@@ -48,8 +48,14 @@ import {
   MAX_GRATUITY_PCT,
   MIN_GRATUITY_PCT,
 } from "@/lib/constants";
-import { formatCurrency, formatLocalDateTime, cn } from "@/lib/utils";
-import { useIsClient } from "@/lib/use-is-client";
+import { formatCurrency, cn } from "@/lib/utils";
+import {
+  LOCAL_TIMES_NOTE,
+  customerTime,
+  getTripTimes,
+  type TripTimeZones,
+} from "@/lib/trip-time";
+import { getResolvedPlace } from "./use-place-time-zone";
 
 interface LineItem {
   key: string;
@@ -91,6 +97,9 @@ interface QuoteResponse {
   expiresInMs: number;
   pickup: { address: string };
   dropoff?: { address: string };
+  pickupAt: string;
+  returnAt?: string;
+  timeZones: TripTimeZones;
   distanceMiles: number;
   durationMinutes: number;
   routeSource: string;
@@ -334,11 +343,7 @@ export function BookFlow() {
   const router = useRouter();
   const sp = useSearchParams();
   const draft = useMemo(() => paramsToDraft(sp), [sp]);
-  const isClient = useIsClient();
-  const missingTrip =
-    !draft.pickupAddress.trim() ||
-    !draft.pickupAt ||
-    Number.isNaN(new Date(draft.pickupAt).getTime());
+  const missingTrip = !draft.pickupAddress.trim() || !draft.pickupAt;
   const [recovering, setRecovering] = useState(missingTrip);
 
   const setPassengers = useCallback(
@@ -462,10 +467,11 @@ export function BookFlow() {
 
       const options = JSON.parse(optionsKey);
       const lookUp = () => {
-        const ready = postJson<QuoteResponse>("/api/quote", {
-          trip: JSON.parse(tripKey),
-          ...options,
-        });
+        const trip = JSON.parse(tripKey);
+        for (const place of [trip.pickup, trip.dropoff]) {
+          if (place) place.resolved = getResolvedPlace(place.placeId);
+        }
+        const ready = postJson<QuoteResponse>("/api/quote", { trip, ...options });
         const held = { key: tripKey, ready, expiresAt: Infinity };
         heldQuote.current = held;
         ready.then(
@@ -569,7 +575,8 @@ export function BookFlow() {
     } catch {
       // ignore
     }
-    if (stored) {
+    // A copy from before times were wall times can't be restored.
+    if (stored && paramsToDraft(new URLSearchParams(stored)).pickupAt) {
       router.replace(`/book?${stored}`);
     } else {
       setRecovering(false);
@@ -802,11 +809,24 @@ export function BookFlow() {
                 </div>
               </div>
             )}
+            {data && (
+              <div>
+                {getTripTimes(data, data.timeZones).map((t) => {
+                  const { time, note } = customerTime(t);
+                  return (
+                    <div key={t.key} className="mb-2">
+                      <div className="text-xs text-muted-foreground">{t.label}</div>
+                      <div className="font-medium">{time}</div>
+                      <div className="text-[11px] text-muted-foreground">{note}</div>
+                    </div>
+                  );
+                })}
+                {data.timeZones.pickup && (
+                  <p className="text-[11px] text-muted-foreground">{LOCAL_TIMES_NOTE}</p>
+                )}
+              </div>
+            )}
             <div className="flex flex-wrap gap-x-6 gap-y-1 text-muted-foreground">
-              {/* The width is held so the row doesn't shift when the time appears. */}
-              <span className={cn(!isClient && "min-w-[14rem]")}>
-                {isClient ? formatLocalDateTime(draft.pickupAt) : "\u00a0"}
-              </span>
               <span className="flex items-center gap-1">
                 <Users className="h-3.5 w-3.5" /> {draft.passengers}
               </span>

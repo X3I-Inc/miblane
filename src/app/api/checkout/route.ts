@@ -5,7 +5,7 @@ import { PublicError, StaleQuoteError } from "@/lib/errors";
 import { getStripe, DOLLARS_TO_CENTS } from "@/lib/stripe";
 import { env } from "@/lib/env";
 import { rateLimit, getClientIp } from "@/lib/rate-limit";
-import { formatDateTime } from "@/lib/utils";
+import { customerTime, getTripTimeZones, getTripTimes } from "@/lib/trip-time";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,6 +41,12 @@ export async function POST(req: Request) {
   try {
     const { booking, chargeNow } = await createPendingBooking(parsed.data);
 
+    const times = getTripTimes(booking, getTripTimeZones(booking.quoteBreakdown))
+      .map((t) => {
+        const { time, note } = customerTime(t);
+        return `${t.label}: ${time} (${note})`;
+      })
+      .join(" · ");
     const stripe = getStripe();
     const isDeposit = parsed.data.paymentType === "DEPOSIT";
     const session = await stripe.checkout.sessions.create({
@@ -73,7 +79,7 @@ export async function POST(req: Request) {
                 parsed.data.paymentType === "DEPOSIT"
                   ? `MiB Lane Reservation Deposit — ${booking.reference}`
                   : `MiB Lane Chauffeur Service — ${booking.reference}`,
-              description: `${booking.vehicle?.name ?? "Luxury vehicle"} · ${formatDateTime(booking.pickupAt)}`,
+              description: `${booking.vehicle?.name ?? "Luxury vehicle"} · ${times}`,
             },
           },
         },

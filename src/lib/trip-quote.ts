@@ -3,7 +3,9 @@ import { prisma } from "./prisma";
 import { getRoute } from "./maps";
 import { resolvePlace, type PlaceCheck, type TripPlace } from "./places";
 import { readToken, signToken } from "./signed-token";
-import { StaleQuoteError } from "./errors";
+import { PublicError, StaleQuoteError } from "./errors";
+import { MIN_ADVANCE_HOURS } from "./constants";
+import { fromWallTime, type TripTimeZones } from "./trip-time";
 import { toNumber } from "./utils";
 import type { TripRequest } from "./validation";
 
@@ -37,14 +39,56 @@ export interface IssuedQuote {
   expiresAt: number;
 }
 
-/** The only place a trip costs Google lookups. */
+/** A place for the quote that follows. Fallback results aren't worth keeping. */
+export function signPlace(place: TripPlace): string | null {
+  return place.checks.length ? null : signToken("place.v1", place, Date.now() + QUOTE_TTL_MS);
+}
+
+async function getPlace(input: TripRequest["pickup"]): Promise<TripPlace> {
+  if (input.placeId && input.resolved) {
+    const signed = readToken<TripPlace>("place.v1", input.resolved);
+    if (signed?.data.placeId === input.placeId) return signed!.data;
+  }
+  return resolvePlace(input);
+}
+
+function toInstant(wall: string, zone: string | undefined, which: string): Date {
+  const at = fromWallTime(wall, zone);
+  if (!at) {
+    throw new PublicError(
+      `That ${which} time doesn't exist there on that date (clocks change). Please choose another time.`,
+    );
+  }
+  return at;
+}
+
+export function getTimeZones(trip: TripQuote): TripTimeZones {
+  return { pickup: trip.pickup.timeZone, dropoff: trip.dropoff?.timeZone };
+}
+
+/** The only place a trip costs Google lookups, besides /api/place. */
 export async function createTripQuote(input: TripRequest): Promise<IssuedQuote> {
   const { bookingType, vehicleGroup } = input;
   const [pickup, dropoff] = await Promise.all([
-    resolvePlace(input.pickup),
+    getPlace(input.pickup),
     // An hourly trip has no drop-off; one left in the form mustn't be priced or dispatched.
-    bookingType !== "HOURLY" && input.dropoff ? resolvePlace(input.dropoff) : undefined,
+    bookingType !== "HOURLY" && input.dropoff ? getPlace(input.dropoff) : undefined,
   ]);
+
+  const pickupAt = toInstant(input.pickupAt, pickup.timeZone, "pickup");
+  if (pickupAt.getTime() < Date.now() + MIN_ADVANCE_HOURS * 60 * 60 * 1000) {
+    throw new PublicError(
+      `Bookings must be made at least ${MIN_ADVANCE_HOURS} hours in advance`,
+    );
+  }
+  // The return sets off from the drop-off, so it's on that place's clock.
+  const returnAt =
+    bookingType === "ROUND_TRIP" && input.returnAt
+      ? toInstant(input.returnAt, dropoff?.timeZone, "return")
+      : undefined;
+  if (returnAt && returnAt <= pickupAt) {
+    throw new PublicError("Return date/time must be after pickup");
+  }
 
   // Charter bus is a request-a-quote flow: no fixed price is ever shown, so
   // there's no reason to pay for a route lookup.
@@ -60,11 +104,8 @@ export async function createTripQuote(input: TripRequest): Promise<IssuedQuote> 
     vehicleGroup,
     pickup,
     dropoff,
-    pickupAt: new Date(input.pickupAt).toISOString(),
-    returnAt:
-      bookingType === "ROUND_TRIP" && input.returnAt
-        ? new Date(input.returnAt).toISOString()
-        : undefined,
+    pickupAt: pickupAt.toISOString(),
+    returnAt: returnAt?.toISOString(),
     hours: bookingType === "HOURLY" ? input.hours : undefined,
     distanceMeters: route?.distanceMeters ?? 0,
     durationSeconds: route?.durationSeconds ?? 0,
@@ -91,9 +132,9 @@ export function readTripQuote(token: string): IssuedQuote {
 
 const PLACE_REVIEW: Record<PlaceCheck, string> = {
   fallback:
-    "was looked up without Google Places, so it may lack the venue name and the airport fee may be wrong",
+    "was looked up without Google Places, so it may lack the venue name, and the airport fee or timezone may be wrong",
   typed: "was typed because suggestions weren't working, and Google chose the closest match",
-  unverified: "couldn't be verified because Google Maps was down, and is shown as the customer wrote it",
+  unverified: "couldn't be verified because Google Maps was down, and is shown as the customer wrote it, with its time taken as San Francisco time",
 };
 
 /** The staff-only warning. The signed quote holds just the codes, because

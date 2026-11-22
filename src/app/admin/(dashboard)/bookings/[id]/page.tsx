@@ -10,6 +10,7 @@ import { formatCurrency, formatDateTime, toNumber } from "@/lib/utils";
 import { getDict } from "@/lib/i18n/get-lang";
 import { requirePageSession } from "@/lib/auth";
 import { getPriceReview } from "@/lib/booking-service";
+import { getTripTimeZones, getTripTimes, staffTime } from "@/lib/trip-time";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,11 @@ export default async function BookingDetailPage({
   ]);
   if (!booking) notFound();
   const priceReview = getPriceReview(booking.quoteBreakdown);
+
+  const [pickupTime, returnTime] = getTripTimes(
+    { pickupAt: booking.pickupAt, returnAt: booking.isRoundTrip ? booking.returnAt : null },
+    getTripTimeZones(booking.quoteBreakdown),
+  );
 
   const field = (label: string, value: React.ReactNode) => (
     <div>
@@ -68,7 +74,7 @@ export default async function BookingDetailPage({
               {field(dict.bookingDetail.vehicle, booking.vehicle.name)}
               {field(dict.bookingDetail.pickup, booking.pickupAddress)}
               {field(dict.bookingDetail.dropoff, booking.dropoffAddress ?? "—")}
-              {field(dict.bookingDetail.pickupTime, formatDateTime(booking.pickupAt))}
+              {field(dict.bookingDetail.pickupTime, staffTime(pickupTime, dict.tripTime))}
               {booking.hours ? field(dict.bookingDetail.duration, dict.bookingDetail.durationHours(booking.hours)) : null}
               {field(dict.bookingDetail.passengers, booking.passengers)}
               {field(dict.bookingDetail.luggage, booking.luggage)}
@@ -85,7 +91,7 @@ export default async function BookingDetailPage({
                     ].filter(Boolean).join(", ") || dict.bookingDetail.yes,
                   )
                 : null}
-              {booking.isRoundTrip && booking.returnAt ? field(dict.bookingDetail.returnLabel, formatDateTime(booking.returnAt)) : null}
+              {returnTime ? field(dict.bookingDetail.returnLabel, staffTime(returnTime, dict.tripTime)) : null}
               {booking.event ? field(dict.bookingDetail.event, booking.event.name) : null}
               {booking.driver ? field(dict.bookingDetail.driver, `${booking.driver.name} · ${booking.driver.phone}`) : null}
             </div>

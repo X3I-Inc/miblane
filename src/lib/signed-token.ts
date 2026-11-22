@@ -8,7 +8,7 @@ import { env } from "./env";
  * derived from AUTH_SECRET, so a token can't pass as another kind, or as an
  * admin session.
  */
-type Purpose = "trip-quote.v1";
+type Purpose = "trip-quote.v1" | "place.v1";
 
 /** Well above a real token (long place IDs make them a few KB). */
 export const MAX_TOKEN_LENGTH = 12_000;

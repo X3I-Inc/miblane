@@ -170,11 +170,14 @@ export function DateField({
   value,
   onChange,
   min,
+  today,
 }: {
   label?: string;
   value: string;
   onChange: (v: string) => void;
   min?: string;
+  /** yyyy-mm-dd at the trip's location, which can differ from the browser's. */
+  today: string;
 }) {
   const { open, setOpen, wrapRef, panelRef } = usePopover();
   const selected = parseLocalDate(value);
@@ -186,7 +189,7 @@ export function DateField({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const today = new Date();
+  const todayDate = parseLocalDate(today) ?? new Date();
   const firstOfMonth = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1);
   const startOffset = firstOfMonth.getDay();
   const daysInMonth = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 0).getDate();
@@ -237,7 +240,7 @@ export function DateField({
             if (!d) return <span key={i} />;
             const disabled = !!minDate && d < minDate && !sameDay(d, minDate);
             const isSelected = selected && sameDay(d, selected);
-            const isToday = sameDay(d, today);
+            const isToday = sameDay(d, todayDate);
             return (
               <button
                 key={i}

@@ -3,7 +3,14 @@
  * client support). All templates share a luxury black/gold shell.
  */
 
-import { formatCurrency, formatDateTime } from "../utils";
+import { formatCurrency } from "../utils";
+import {
+  LOCAL_TIMES_NOTE,
+  customerTime,
+  getTripTimes,
+  staffTime,
+  type TripTimeZones,
+} from "../trip-time";
 import { env } from "../env";
 
 interface Money {
@@ -20,6 +27,8 @@ export interface EmailBooking {
   pickupAddress: string;
   dropoffAddress?: string | null;
   pickupAt: Date;
+  returnAt?: Date | null;
+  timeZones: TripTimeZones;
   vehicleName: string;
   passengers: number;
   total: Money | number | string;
@@ -76,14 +85,42 @@ function shell(title: string, body: string): string {
 </body></html>`;
 }
 
-function rideDetails(b: EmailBooking): string {
-  const rows: [string, string][] = [
+/** A label, its value, and an optional subscript. */
+type Row = [string, string, string?];
+
+function timeRows(
+  trip: { pickupAt: Date; returnAt?: Date | null; timeZones: TripTimeZones },
+  forStaff: boolean,
+): Row[] {
+  const times = getTripTimes(trip, trip.timeZones);
+  return times.map((t, i) => {
+    if (forStaff) return [t.label, staffTime(t)];
+    const { time, note } = customerTime(t);
+    const last = i === times.length - 1;
+    return [t.label, time, t.zone && last ? `${note}. ${LOCAL_TIMES_NOTE}` : note];
+  });
+}
+
+function rowsTable(rows: Row[]): string {
+  return `<table style="width:100%;border-collapse:collapse;margin:20px 0;">
+    ${rows
+      .map(
+        ([k, v, note]) =>
+          `<tr><td style="padding:10px 0;border-bottom:1px solid #eee;color:#888;font-size:13px;width:38%;">${esc(k)}</td>
+           <td style="padding:10px 0;border-bottom:1px solid #eee;font-size:14px;font-weight:600;">${esc(v)}${note ? `<div style="color:#888;font-size:11px;font-weight:400;margin-top:2px;">${esc(note)}</div>` : ""}</td></tr>`,
+      )
+      .join("")}
+  </table>`;
+}
+
+function rideDetails(b: EmailBooking, forStaff = false): string {
+  const rows: Row[] = [
     ["Confirmation", b.reference],
     ["Service", b.type.replace(/_/g, " ")],
     ["Pickup", b.pickupAddress],
   ];
   if (b.dropoffAddress) rows.push(["Drop-off", b.dropoffAddress]);
-  rows.push(["Date & time", formatDateTime(b.pickupAt)]);
+  rows.push(...timeRows(b, forStaff));
   rows.push(["Vehicle", b.vehicleName]);
   rows.push(["Passengers", String(b.passengers)]);
   if (b.flightNumber) rows.push(["Flight", b.flightNumber]);
@@ -95,16 +132,7 @@ function rideDetails(b: EmailBooking): string {
     if (b.infantSeatCount) seats.push(`${b.infantSeatCount} infant`);
     rows.push([b.childSeatLabel ?? "Child seat", seats.length ? seats.join(", ") : "Yes"]);
   }
-
-  return `<table style="width:100%;border-collapse:collapse;margin:20px 0;">
-    ${rows
-      .map(
-        ([k, v]) =>
-          `<tr><td style="padding:10px 0;border-bottom:1px solid #eee;color:#888;font-size:13px;width:38%;">${esc(k)}</td>
-           <td style="padding:10px 0;border-bottom:1px solid #eee;font-size:14px;font-weight:600;">${esc(v)}</td></tr>`,
-      )
-      .join("")}
-  </table>`;
+  return rowsTable(rows);
 }
 
 function heading(text: string): string {
@@ -229,7 +257,7 @@ export function balanceChargeFailedAdminEmail(b: EmailBooking, reason: string) {
     ${heading("Balance auto-charge failed")}
     <p style="color:#555;line-height:1.6;">The remaining balance for today's ride <strong>${b.reference}</strong> could not be automatically charged. Please follow up with the customer before pickup.</p>
     <p style="font-size:14px;color:#b91c1c;"><strong>Reason:</strong> ${esc(reason)}</p>
-    ${rideDetails(b)}
+    ${rideDetails(b, true)}
     <p style="font-size:14px;">Customer: <strong>${esc(b.customerName)}</strong> · ${esc(b.customerEmail)}${b.customerPhone ? ` · ${esc(b.customerPhone)}` : ""}</p>
     <a href="${env.appUrl}/admin/bookings/${b.id}" style="display:inline-block;background:${INK};color:#fff;text-decoration:none;padding:12px 24px;border-radius:6px;font-size:14px;margin-top:8px;">OPEN BOOKING</a>
   `;
@@ -241,7 +269,7 @@ export function adminNotificationEmail(b: EmailBooking) {
     ${heading("New booking — pending confirmation")}
     <p style="color:#555;line-height:1.6;">A new reservation has been paid and is awaiting your confirmation.</p>
     ${b.priceReview ? `<p style="color:#b91c1c;font-size:14px;font-weight:600;">Fare check needed: ${esc(b.priceReview)}</p>` : ""}
-    ${rideDetails(b)}
+    ${rideDetails(b, true)}
     <p style="font-size:14px;">Customer: <strong>${esc(b.customerName)}</strong> · ${esc(b.customerEmail)}${b.customerPhone ? ` · ${esc(b.customerPhone)}` : ""}</p>
     <div style="margin-top:12px;">
       <a href="${env.appUrl}/admin/bookings/${b.id}" style="display:inline-block;background:#15803d;color:#fff;text-decoration:none;padding:12px 24px;border-radius:6px;font-size:14px;margin-right:10px;">CONFIRM BOOKING</a>
@@ -261,6 +289,7 @@ export interface BusQuoteEmailData {
   pickupAddress: string;
   dropoffAddress?: string | null;
   pickupAt: Date;
+  timeZones: TripTimeZones;
   hours?: number | null;
   isRoundTrip?: boolean;
   returnAt?: Date | null;
@@ -273,15 +302,14 @@ export interface BusQuoteEmailData {
 }
 
 function busQuoteDetails(q: BusQuoteEmailData, forStaff = false): string {
-  const rows: [string, string][] = [
+  const rows: Row[] = [
     ["Bus", q.vehicleName],
     ["Service", q.bookingType.replace(/_/g, " ")],
     ["Pickup", q.pickupAddress],
   ];
   if (q.dropoffAddress) rows.push(["Drop-off", q.dropoffAddress]);
-  rows.push(["Date & time", formatDateTime(q.pickupAt)]);
+  rows.push(...timeRows(q, forStaff));
   if (q.hours) rows.push(["Duration", `${q.hours} hours`]);
-  if (q.isRoundTrip && q.returnAt) rows.push(["Return", formatDateTime(q.returnAt)]);
   rows.push(["Passengers", String(q.passengers)]);
   rows.push(["Luggage", String(q.luggage)]);
   if (q.estimatedTotal != null) {
@@ -290,15 +318,7 @@ function busQuoteDetails(q: BusQuoteEmailData, forStaff = false): string {
     rows.push([label, formatCurrency(q.estimatedTotal)]);
   }
 
-  return `<table style="width:100%;border-collapse:collapse;margin:20px 0;">
-    ${rows
-      .map(
-        ([k, v]) =>
-          `<tr><td style="padding:10px 0;border-bottom:1px solid #eee;color:#888;font-size:13px;width:38%;">${esc(k)}</td>
-           <td style="padding:10px 0;border-bottom:1px solid #eee;font-size:14px;font-weight:600;">${esc(v)}</td></tr>`,
-      )
-      .join("")}
-  </table>`;
+  return rowsTable(rows);
 }
 
 export function busQuoteAdminEmail(q: BusQuoteEmailData) {

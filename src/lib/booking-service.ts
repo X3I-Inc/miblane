@@ -1,7 +1,8 @@
 import "server-only";
 import { prisma } from "./prisma";
 import { generateQuote } from "./quote";
-import { getTripReview, readTripQuote } from "./trip-quote";
+import { getTimeZones, getTripReview, readTripQuote } from "./trip-quote";
+import { getTripTimeZones } from "./trip-time";
 import { generateReference, round2, toNumber } from "./utils";
 import { sendEmail } from "./email/send";
 import { getVehicleCategoryLabel, MIN_ADVANCE_HOURS } from "./constants";
@@ -28,6 +29,8 @@ export function toEmailBooking(
     pickupAddress: b.pickupAddress,
     dropoffAddress: b.dropoffAddress,
     pickupAt: b.pickupAt,
+    returnAt: b.isRoundTrip ? b.returnAt : null,
+    timeZones: getTripTimeZones(b.quoteBreakdown),
     vehicleName: b.vehicle ? getVehicleCategoryLabel(b.vehicle) : "Luxury vehicle",
     passengers: b.passengers,
     total: toNumber(b.total),
@@ -152,7 +155,11 @@ export async function createPendingBooking(input: CreateBookingInput) {
       specialRequests: input.specialRequests,
 
       currency: breakdown.currency,
-      quoteBreakdown: { ...breakdown, priceReview: getTripReview(trip) } as object,
+      quoteBreakdown: {
+        ...breakdown,
+        priceReview: getTripReview(trip),
+        timeZones: getTimeZones(trip),
+      } as object,
       subtotal: breakdown.subtotal,
       gratuity: breakdown.gratuity,
       taxes: breakdown.taxes,

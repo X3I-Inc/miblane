@@ -17,35 +17,15 @@ export function formatCurrency(
   }).format(Number.isFinite(value) ? value : 0);
 }
 
-/**
- * Every stored pickupAt/returnAt is a UTC instant — this always renders
- * it in San Francisco time with an explicit zone abbreviation (PDT/PST)
- * so admins, invoices, and emails are never ambiguous about which
- * timezone a time is in.
- */
-export function formatDateTime(date: Date | string): string {
-  const d = typeof date === "string" ? new Date(date) : date;
-  if (Number.isNaN(d.getTime())) return "—";
-  // dateStyle/timeStyle can't be combined with timeZoneName (throws
-  // "Invalid option : option") — use explicit component options instead.
-  return new Intl.DateTimeFormat("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: "America/Los_Angeles",
-    timeZoneName: "short",
-  }).format(d);
-}
+export const SF_TIME_ZONE = "America/Los_Angeles";
 
 /**
- * Client-only: renders in whichever timezone the browser is actually
- * running in (the customer's own), not forced to San Francisco — used
- * on the booking form so the review summary matches exactly what the
- * customer just typed into the date/time picker.
+ * Every stored pickupAt/returnAt is a UTC instant. This renders one in the
+ * given zone (San Francisco's by default) with an explicit abbreviation
+ * (PDT/PST), so admins, invoices, and emails are never ambiguous about
+ * which timezone a time is in. For trip times see trip-time.ts.
  */
-export function formatLocalDateTime(date: Date | string): string {
+export function formatDateTime(date: Date | string, timeZone: string = SF_TIME_ZONE): string {
   const d = typeof date === "string" ? new Date(date) : date;
   if (Number.isNaN(d.getTime())) return "—";
   // dateStyle/timeStyle can't be combined with timeZoneName (throws
@@ -56,6 +36,7 @@ export function formatLocalDateTime(date: Date | string): string {
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
+    timeZone,
     timeZoneName: "short",
   }).format(d);
 }
@@ -65,7 +46,7 @@ export function formatDate(date: Date | string): string {
   if (Number.isNaN(d.getTime())) return "—";
   return new Intl.DateTimeFormat("en-US", {
     dateStyle: "medium",
-    timeZone: "America/Los_Angeles",
+    timeZone: SF_TIME_ZONE,
   }).format(d);
 }
 

@@ -20,7 +20,8 @@ import {
   BOOKING_TYPE_LABELS,
   getVehicleCategoryLabel,
 } from "@/lib/constants";
-import { formatCurrency, formatDateTime, toNumber } from "@/lib/utils";
+import { formatCurrency, toNumber } from "@/lib/utils";
+import { LOCAL_TIMES_NOTE, customerTime, getTripTimeZones, getTripTimes } from "@/lib/trip-time";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false } };
@@ -100,12 +101,25 @@ export default async function ConfirmationPage({
 
   const receipt = booking.payments.find((p) => p.receiptUrl)?.receiptUrl;
 
+  const times = getTripTimes(
+    { pickupAt: booking.pickupAt, returnAt: booking.isRoundTrip ? booking.returnAt : null },
+    getTripTimeZones(booking.quoteBreakdown),
+  );
   const detail = [
     { icon: MapPin, label: "Pickup", value: booking.pickupAddress },
     booking.dropoffAddress
       ? { icon: MapPin, label: "Drop-off", value: booking.dropoffAddress }
       : null,
-    { icon: CalendarClock, label: "Pickup time", value: formatDateTime(booking.pickupAt) },
+    ...times.map((t, i) => {
+      const { time, note } = customerTime(t);
+      const last = i === times.length - 1;
+      return {
+        icon: CalendarClock,
+        label: t.label,
+        value: time,
+        note: t.zone && last ? `${note}. ${LOCAL_TIMES_NOTE}` : note,
+      };
+    }),
     booking.hours
       ? { icon: Clock, label: "Duration", value: `${booking.hours} hours` }
       : null,
@@ -114,7 +128,7 @@ export default async function ConfirmationPage({
     booking.flightNumber
       ? { icon: Plane, label: "Flight", value: booking.flightNumber }
       : null,
-  ].filter(Boolean) as { icon: typeof MapPin; label: string; value: string }[];
+  ].filter(Boolean) as { icon: typeof MapPin; label: string; value: string; note?: string }[];
 
   return (
     <>
@@ -176,6 +190,7 @@ export default async function ConfirmationPage({
                   <div>
                     <div className="text-xs text-muted-foreground">{d.label}</div>
                     <div className="text-sm font-medium">{d.value}</div>
+                    {d.note && <div className="text-[11px] text-muted-foreground">{d.note}</div>}
                   </div>
                 </div>
               ))}

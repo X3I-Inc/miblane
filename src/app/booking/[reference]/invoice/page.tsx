@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
 import { formatCurrency, formatDateTime, toNumber } from "@/lib/utils";
 import { getVehicleCategoryLabel } from "@/lib/constants";
+import { LOCAL_TIMES_NOTE, customerTime, getTripTimeZones, getTripTimes } from "@/lib/trip-time";
 import { PrintButton } from "@/components/print-button";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +31,11 @@ export default async function InvoicePage({
   const breakdown = booking.quoteBreakdown as unknown as {
     lineItems: LineItem[];
   };
+
+  const times = getTripTimes(
+    { pickupAt: booking.pickupAt, returnAt: booking.isRoundTrip ? booking.returnAt : null },
+    getTripTimeZones(booking.quoteBreakdown),
+  );
 
   return (
     <div className="mx-auto max-w-2xl bg-white p-10 text-neutral-900 print:p-0">
@@ -64,7 +70,16 @@ export default async function InvoicePage({
           </div>
           <div className="font-medium">{booking.reference}</div>
           <div className="text-neutral-500">{getVehicleCategoryLabel(booking.vehicle)}</div>
-          <div className="text-neutral-500">{formatDateTime(booking.pickupAt)}</div>
+          {times.map((t) => {
+            const { time, note } = customerTime(t);
+            return (
+              <div key={t.key} className="mt-1 text-neutral-500">
+                {t.label}: {time}
+                <div className="text-[11px]">{note}</div>
+              </div>
+            );
+          })}
+          {times[0].zone && <div className="text-[11px] text-neutral-400">{LOCAL_TIMES_NOTE}</div>}
         </div>
       </div>
 

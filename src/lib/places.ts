@@ -3,6 +3,7 @@ import { env } from "./env";
 import { PublicError } from "./errors";
 import { AIRPORTS, SERVICE_AREA_BOUNDS, isAirportPlace } from "./constants";
 import { formatPlaceAddress } from "./place-address";
+import { isTimeZone } from "./trip-time";
 import type { LatLng } from "./maps";
 
 /** What the browser may send about a place. */
@@ -23,6 +24,8 @@ export interface TripPlace {
   placeId?: string;
   address: string;
   location?: LatLng;
+  /** Unknown only when Google was down. Times are San Francisco's then. */
+  timeZone?: string;
   isAirport: boolean;
   checks: PlaceCheck[];
 }
@@ -39,6 +42,7 @@ interface FoundPlace {
   address_components: AddressComponent[];
   location: LatLng;
   types: string[];
+  timeZone?: string;
 }
 
 type Lookup<T> =
@@ -66,7 +70,7 @@ async function placeDetails(placeId: string, key: string): Promise<Lookup<FoundP
       {
         headers: {
           "X-Goog-Api-Key": key,
-          "X-Goog-FieldMask": "displayName,formattedAddress,addressComponents,location,types",
+          "X-Goog-FieldMask": "displayName,formattedAddress,addressComponents,location,types,timeZone",
         },
         cache: "no-store",
         signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
@@ -94,6 +98,7 @@ async function placeDetails(placeId: string, key: string): Promise<Lookup<FoundP
           ),
           location: { lat: latitude, lng: longitude },
           types: data.types ?? [],
+          timeZone: data.timeZone?.id,
         },
       };
     }
@@ -148,6 +153,27 @@ async function geocode(
   return { state: "unavailable" };
 }
 
+/** Each state's main timezone. Only for the Geocoding fallback, which gives none. */
+const STATE_TIME_ZONES: Record<string, string> = {
+  "America/Los_Angeles": "CA NV OR WA",
+  "America/Denver": "CO ID MT NM UT WY",
+  "America/Phoenix": "AZ",
+  "America/Chicago": "AL AR IL IA KS LA MN MS MO NE ND OK SD TN TX WI",
+  "America/New_York": "CT DC DE FL GA IN KY MA MD ME MI NC NH NJ NY OH PA RI SC VA VT WV",
+  "America/Anchorage": "AK",
+  "Pacific/Honolulu": "HI",
+};
+
+function timeZoneOf(found: FoundPlace): string | undefined {
+  if (isTimeZone(found.timeZone)) return found.timeZone;
+  const state = found.address_components.find((c) =>
+    c.types.includes("administrative_area_level_1"),
+  )?.short_name;
+  return Object.keys(STATE_TIME_ZONES).find(
+    (zone) => !!state && STATE_TIME_ZONES[zone].split(" ").includes(state),
+  );
+}
+
 function toTripPlace(found: FoundPlace, placeId: string, checks: PlaceCheck[]): TripPlace {
   const country = found.address_components.find((c) => c.types.includes("country"));
   if (country && country.short_name !== "US") {
@@ -162,6 +188,7 @@ function toTripPlace(found: FoundPlace, placeId: string, checks: PlaceCheck[]): 
     placeId,
     address,
     location: found.location,
+    timeZone: timeZoneOf(found),
     // Without its name, only the type shows that "55 S McDonnell Rd, ... 94128" is a hotel.
     isAirport: !!isAirportPlace(address) && (!!found.name || !found.types.includes("lodging")),
     checks,

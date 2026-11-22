@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { BOOKING_STATUS_LABELS } from "@/lib/constants";
 import { formatCurrency, formatDateTime, toNumber } from "@/lib/utils";
+import { getTripTimeZones, getTripTimes, staffTime } from "@/lib/trip-time";
 import { getDict } from "@/lib/i18n/get-lang";
 import type { Prisma } from "@prisma/client";
 import { requirePageSession } from "@/lib/auth";
@@ -132,7 +133,9 @@ export default async function BookingsPage({
                     </td>
                     <td className="px-4 py-3">
                       <div className="max-w-[220px] truncate">{b.pickupAddress}</div>
-                      <div className="text-xs text-muted-foreground">{formatDateTime(b.pickupAt)}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {staffTime(getTripTimes(b, getTripTimeZones(b.quoteBreakdown))[0], dict.tripTime)}
+                      </div>
                     </td>
                     <td className="px-4 py-3">{b.vehicle.name}</td>
                     <td className="px-4 py-3 text-right font-medium">

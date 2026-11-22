@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { formatCurrency, formatDateTime, toNumber } from "@/lib/utils";
+import { getTripTimeZones, getTripTimes, staffTime } from "@/lib/trip-time";
 import { getDict } from "@/lib/i18n/get-lang";
 import { requirePageSession } from "@/lib/auth";
 
@@ -119,7 +120,7 @@ export default async function AdminDashboard() {
                   <div>
                     <div className="text-sm font-medium">{b.reference} · {b.customerName}</div>
                     <div className="text-xs text-muted-foreground">
-                      {formatDateTime(b.pickupAt)} · {b.vehicle.name}
+                      {staffTime(getTripTimes(b, getTripTimeZones(b.quoteBreakdown))[0], dict.tripTime)} · {b.vehicle.name}
                     </div>
                   </div>
                   <StatusBadge status={b.status} />

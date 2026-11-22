@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { generateFleetQuotes } from "@/lib/quote";
-import { createTripQuote, readTripQuote } from "@/lib/trip-quote";
+import { createTripQuote, getTimeZones, readTripQuote } from "@/lib/trip-quote";
 import { PublicError, StaleQuoteError } from "@/lib/errors";
 import { quoteRequestSchema } from "@/lib/validation";
 import { rateLimit, getClientIp } from "@/lib/rate-limit";
@@ -59,6 +59,9 @@ export async function POST(req: Request) {
       expiresInMs: expiresAt - Date.now(),
       pickup: { address: trip.pickup.address },
       dropoff: trip.dropoff && { address: trip.dropoff.address },
+      pickupAt: trip.pickupAt,
+      returnAt: trip.returnAt,
+      timeZones: getTimeZones(trip),
       distanceMeters: trip.distanceMeters,
       durationSeconds: trip.durationSeconds,
       distanceMiles: Math.round((trip.distanceMeters / 1609.344) * 10) / 10,

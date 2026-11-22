@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { MIN_ADVANCE_HOURS, MIN_GRATUITY_PCT, MAX_GRATUITY_PCT } from "./constants";
+import { MIN_GRATUITY_PCT, MAX_GRATUITY_PCT } from "./constants";
+import { WALL_TIME } from "./trip-time";
 
 /** Matches MAX_TOKEN_LENGTH, which is server-only. */
 const MAX_QUOTE_LENGTH = 12_000;
-const MIN_ADVANCE_MS = MIN_ADVANCE_HOURS * 60 * 60 * 1000;
 
 /** A place from the browser. Only the ID counts; see PlaceInput. */
 export const placeSchema = z
@@ -14,6 +14,8 @@ export const placeSchema = z
       .optional(),
     text: z.string({ message: "Please enter an address" }).trim().min(3, "Please enter an address").max(300),
     typed: z.boolean().optional(),
+    /** This place as /api/place signed it, to save a lookup. */
+    resolved: z.string().max(MAX_QUOTE_LENGTH).optional(),
   })
   .refine((p) => !!p.placeId || p.typed === true, {
     message: "Please pick each address from the suggestions",
@@ -33,8 +35,15 @@ export const tripRequestSchema = z
     vehicleGroup: z.enum(["STANDARD", "BUS"]).default("STANDARD"),
     pickup: placeSchema,
     dropoff: placeSchema.optional(),
-    pickupAt: z.string().min(1, "Pickup date/time is required"),
-    returnAt: z.string().optional(),
+    // Clock times at each place. Their instants depend on the places' timezones,
+    // so createTripQuote checks them once it has resolved those.
+    pickupAt: z
+      .string({ message: "Pickup date/time is required" })
+      .regex(WALL_TIME, "Please choose your pickup date and time again"),
+    returnAt: z
+      .string()
+      .regex(WALL_TIME, "Please choose your return date and time again")
+      .optional(),
     hours: z.number().int().min(1).max(24).optional(),
     eventId: z.string().max(64).optional(),
   })
@@ -42,25 +51,10 @@ export const tripRequestSchema = z
     message: "Drop-off is required for this booking type",
     path: ["dropoff"],
   })
-  .refine((d) => !Number.isNaN(new Date(d.pickupAt).getTime()), {
-    message: "Please choose a valid pickup date and time",
-    path: ["pickupAt"],
-  })
-  .refine((d) => new Date(d.pickupAt).getTime() >= Date.now() + MIN_ADVANCE_MS, {
-    message: `Bookings must be made at least ${MIN_ADVANCE_HOURS} hours in advance`,
-    path: ["pickupAt"],
-  })
   .refine((d) => (d.bookingType === "ROUND_TRIP" ? !!d.returnAt : true), {
     message: "Return date/time is required for round trips",
     path: ["returnAt"],
-  })
-  .refine(
-    (d) =>
-      d.bookingType === "ROUND_TRIP" && d.returnAt
-        ? new Date(d.returnAt).getTime() > new Date(d.pickupAt).getTime()
-        : true,
-    { message: "Return date/time must be after pickup", path: ["returnAt"] },
-  );
+  });
 
 export type TripRequest = z.infer<typeof tripRequestSchema>;
 

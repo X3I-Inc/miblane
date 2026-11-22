@@ -3,6 +3,8 @@
  * Serialized to URL search params so quotes are shareable & refresh-safe.
  */
 
+import { WALL_TIME } from "./trip-time";
+
 export type BookingType =
   | "ONE_WAY"
   | "ROUND_TRIP"
@@ -24,7 +26,8 @@ export interface BookingDraft {
   dropoffPlaceId?: string;
   /** Suggestions weren't working, so a place without an ID was typed. */
   typedPlaces: boolean;
-  pickupAt: string; // ISO or datetime-local string
+  /** Clock times where they happen ("2026-12-15T15:00"), with no timezone. */
+  pickupAt: string;
   returnAt: string;
   hours: number;
   passengers: number;
@@ -84,6 +87,11 @@ export function paramsToDraft(sp: URLSearchParams): BookingDraft {
     const n = v == null ? NaN : Number(v);
     return Number.isFinite(n) ? n : fallback;
   };
+  // Older links hold instants in the customer's zone; those must be picked again.
+  const wall = (k: string) => {
+    const v = sp.get(k) ?? "";
+    return WALL_TIME.test(v) ? v : "";
+  };
   const type = (sp.get("type") as BookingType) || "ONE_WAY";
   const vehicleGroup: VehicleGroup = sp.get("grp") === "BUS" ? "BUS" : "STANDARD";
   return {
@@ -94,8 +102,8 @@ export function paramsToDraft(sp: URLSearchParams): BookingDraft {
     dropoffAddress: sp.get("dropoff") || "",
     dropoffPlaceId: sp.get("dpid") || undefined,
     typedPlaces: sp.get("typed") === "1",
-    pickupAt: sp.get("at") || "",
-    returnAt: sp.get("ret") || "",
+    pickupAt: wall("at"),
+    returnAt: wall("ret"),
     hours: num("hours", 3),
     passengers: num("pax", 1),
     luggage: num("lug", 0),
