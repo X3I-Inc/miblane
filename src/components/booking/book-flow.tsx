@@ -408,9 +408,6 @@ export function BookFlow() {
     phoneCountry: "US",
     customerPhone: "",
     specialRequests: "",
-    flightNumber: draft.flightNumber,
-    airline: draft.airline,
-    terminal: draft.terminal,
     meetAndGreet: draft.meetAndGreet,
     luggageAssistance: false,
     travelingWithChild: false,
@@ -575,6 +572,15 @@ export function BookFlow() {
     }
   }, [missingTrip, sp]);
 
+  // Back from Stripe can restore this page still saying "Redirecting…".
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) setSubmitting(false);
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
+
   // If we land here with no trip in the URL, try to recover it before
   // giving up and showing the "start over" screen.
   useEffect(() => {
@@ -690,9 +696,9 @@ export function BookFlow() {
         quote: data.quote,
         vehicleId: selected.vehicle.id,
         expectedTotal: selected.breakdown.total,
-        flightNumber: form.flightNumber || undefined,
-        airline: form.airline || undefined,
-        terminal: form.terminal || undefined,
+        flightNumber: draft.flightNumber || undefined,
+        airline: draft.airline || undefined,
+        terminal: draft.terminal || undefined,
         meetAndGreet: form.meetAndGreet,
         luggageAssistance: form.luggageAssistance,
         travelingWithChild: form.travelingWithChild,
@@ -803,11 +809,14 @@ export function BookFlow() {
         <div className="rounded-xl border bg-card p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Badge variant="gold">{BOOKING_TYPE_LABELS[draft.type]}</Badge>
-            {data && (
+            {/* Bus requests have no route. */}
+            {data && (draft.type === "HOURLY" || !isBusQuote) && (
               <span className="text-xs text-muted-foreground">
                 {draft.type !== "HOURLY"
                   ? `~${data.distanceMiles} mi · ~${data.durationMinutes} min`
-                  : `${draft.hours} hours`}
+                  : selected && selected.vehicle.minHours > draft.hours
+                    ? `${selected.vehicle.minHours} hours (minimum for this vehicle)`
+                    : `${draft.hours} hours`}
               </span>
             )}
           </div>

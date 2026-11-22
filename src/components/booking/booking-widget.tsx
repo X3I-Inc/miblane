@@ -375,7 +375,7 @@ export function BookingWidget({
                   {AIRLINES.map((a) => <SelectItem key={a} value={a}>{a}</SelectItem>)}
                 </SelectContent>
               </Select>
-              <Input className="bg-card" placeholder="Flight # (e.g. UA 837)" value={draft.flightNumber} onChange={(e) => set("flightNumber", e.target.value)} />
+              <Input className="bg-card" placeholder="Flight # (e.g. UA 837)" maxLength={12} value={draft.flightNumber} onChange={(e) => set("flightNumber", e.target.value)} />
               <Select value={draft.terminal} onValueChange={(v) => set("terminal", v)}>
                 <SelectTrigger className="bg-card"><SelectValue placeholder="Terminal" /></SelectTrigger>
                 <SelectContent>

@@ -8,6 +8,7 @@ import {
   MapPin,
   Plane,
   Users,
+  XCircle,
 } from "lucide-react";
 import { Navbar } from "@/components/site/navbar";
 import { Footer } from "@/components/site/footer";
@@ -99,6 +100,8 @@ export default async function ConfirmationPage({
     "COMPLETED",
   ].includes(booking.status);
 
+  const isCancelled = booking.status === "CANCELLED" || booking.status === "REFUNDED";
+
   const receipt = booking.payments.find((p) => p.receiptUrl)?.receiptUrl;
 
   const times = getTripTimes(
@@ -142,15 +145,21 @@ export default async function ConfirmationPage({
                   isConfirmed ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
                 }`}
               >
-                <CheckCircle2 className="h-9 w-9" />
+                {isCancelled ? <XCircle className="h-9 w-9" /> : <CheckCircle2 className="h-9 w-9" />}
               </div>
               <h1 className="font-serif text-3xl font-semibold">
-                {isConfirmed ? "Your ride is confirmed" : "Reservation received"}
+                {isConfirmed
+                  ? "Your ride is confirmed"
+                  : isCancelled
+                    ? "Reservation cancelled"
+                    : "Reservation received"}
               </h1>
               <p className="mt-2 text-muted-foreground">
                 {isConfirmed
                   ? "A confirmation and receipt are on the way to your inbox."
-                  : booking.status === "PENDING"
+                  : isCancelled
+                    ? "This reservation is no longer active. If you have questions about a payment or refund, please call us."
+                    : booking.status === "PENDING"
                     ? "We've received your payment and a receipt is on its way. Your reservation is pending confirmation from our team — you'll get an email as soon as it's confirmed."
                     : "We're finalizing your payment. This page will update once confirmed."}
               </p>

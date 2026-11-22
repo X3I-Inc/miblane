@@ -66,6 +66,7 @@ export async function POST(req: Request) {
       .map((item) => item.label)
       .join(", ");
 
+    const hours = trip.hours ? Math.max(trip.hours, vehicle.minHours) : undefined;
     const returnAt = trip.returnAt ? new Date(trip.returnAt) : null;
     const review = getTripReview(trip);
     const timeZones = getTimeZones(trip);
@@ -77,7 +78,7 @@ export async function POST(req: Request) {
       `Pickup: ${trip.pickup.address}`,
       trip.dropoff ? `Drop-off: ${trip.dropoff.address}` : null,
       `Pickup time: ${staffTime(pickupTime)}`,
-      trip.hours ? `Duration: ${trip.hours} hours` : null,
+      hours ? `Duration: ${hours} hours` : null,
       returnTime ? `Return pickup: ${staffTime(returnTime)}` : null,
       `Passengers: ${d.passengers}`,
       `Luggage: ${d.luggage}`,
@@ -108,7 +109,7 @@ export async function POST(req: Request) {
       dropoffAddress: trip.dropoff?.address,
       pickupAt,
       timeZones,
-      hours: trip.hours,
+      hours,
       isRoundTrip: trip.bookingType === "ROUND_TRIP",
       returnAt,
       passengers: d.passengers,

@@ -135,7 +135,8 @@ export async function createPendingBooking(input: CreateBookingInput) {
       durationSeconds: trip.durationSeconds || null,
 
       pickupAt,
-      hours: trip.hours ?? null,
+      // As billed: a vehicle's minimum can exceed the hours picked.
+      hours: trip.hours ? Math.max(trip.hours, vehicle.minHours) : null,
 
       isRoundTrip,
       returnAt: isRoundTrip && trip.returnAt ? new Date(trip.returnAt) : null,
@@ -217,14 +218,14 @@ export async function confirmBookingPaid(params: {
   // PENDING means payment already succeeded and is awaiting admin
   // confirmation; a webhook retry at that point must be a no-op, not a
   // re-send of the payment-received email.
-  // A customer can finish paying just as the booking is cancelled. That money
-  // must be recorded, so it goes to admin review (confirm, or deny & refund).
-  const paidAfterCancel =
-    booking.status === "CANCELLED" &&
+  // A customer can finish paying after the booking was cancelled or staff
+  // changed its status. That money must be recorded, so it goes to admin
+  // review (confirm, or deny & refund) like any other payment.
+  const firstPayment =
     toNumber(booking.amountPaid) === 0 &&
     booking.payments.length > 0 &&
     booking.payments.every((p) => p.status === "PENDING");
-  if (booking.status !== "AWAITING_PAYMENT" && !paidAfterCancel) {
+  if (booking.status !== "AWAITING_PAYMENT" && !firstPayment) {
     return booking;
   }
 
