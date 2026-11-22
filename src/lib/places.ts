@@ -174,6 +174,11 @@ function timeZoneOf(found: FoundPlace): string | undefined {
   );
 }
 
+/** Drops notes typed after an address ("..., CA 94105, USA gate 3"). */
+function withoutTrailingNote(value: string): string {
+  return /^.*?(?:\b[A-Z]{2} \d{5}(?:-\d{4})?(?:, USA)?|, USA)/.exec(value)?.[0] ?? value;
+}
+
 function toTripPlace(found: FoundPlace, placeId: string, checks: PlaceCheck[]): TripPlace {
   const country = found.address_components.find((c) => c.types.includes("country"));
   if (country && country.short_name !== "US") {
@@ -223,14 +228,14 @@ export async function resolvePlace(input: PlaceInput): Promise<TripPlace> {
     const airport = AIRPORTS.find(({ code }) =>
       new RegExp(`^${code}( airport)?$`, "i").test(input.text),
     );
-    const typed = await geocode(
-      {
-        address: airport?.place ?? input.text,
-        components: "country:US",
-        bounds: `${south},${west}|${north},${east}`,
-      },
-      key,
-    );
+    const search = (address: string) =>
+      geocode(
+        { address, components: "country:US", bounds: `${south},${west}|${north},${east}` },
+        key,
+      );
+    let typed = await search(airport?.place ?? input.text);
+    const trimmed = withoutTrailingNote(input.text);
+    if (typed.state === "rejected" && trimmed !== input.text) typed = await search(trimmed);
     if (typed.state === "rejected") throw new PublicError(NOT_FOUND);
     if (typed.state === "ok") {
       found = typed.value;

@@ -17,6 +17,10 @@ const TURKISH: [RegExp, string][] = [
     /Google Maps was unavailable, so this fare is an unverified estimate\. Check the distance before confirming\./g,
     "Google Maps'e ulaşılamadı, bu yüzden bu ücret doğrulanmamış bir tahmindir. Onaylamadan önce mesafeyi kontrol edin.",
   ],
+  [
+    /The timezone may be wrong too, so confirm the time with the customer\./g,
+    "Saat dilimi de yanlış olabilir, bu yüzden saati müşteriyle teyit edin.",
+  ],
   [/\bThe pickup (?=was |couldn't be )/g, "Alış adresi "],
   [/\bThe drop-off (?=was |couldn't be )/g, "Bırakış adresi "],
   [
