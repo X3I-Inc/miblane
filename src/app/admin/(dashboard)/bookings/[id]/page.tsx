@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { BookingActions } from "@/components/admin/booking-actions";
 import { Button } from "@/components/ui/button";
-import { formatCurrency, formatDateTime, toNumber } from "@/lib/utils";
+import { formatCurrency, formatDateTime, refundableAmount, toNumber } from "@/lib/utils";
 import { getDict } from "@/lib/i18n/get-lang";
 import { requirePageSession } from "@/lib/auth";
 import { getPriceReview } from "@/lib/booking-service";
@@ -160,7 +160,7 @@ export default async function BookingDetailPage({
               status={booking.status}
               driverId={booking.driverId}
               adminNotes={booking.adminNotes ?? ""}
-              amountPaid={toNumber(booking.amountPaid)}
+              refundable={refundableAmount(booking.payments)}
               drivers={drivers.map((d) => ({ id: d.id, name: d.name }))}
             />
           </section>

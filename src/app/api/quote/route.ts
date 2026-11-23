@@ -4,6 +4,7 @@ import { createTripQuote, getTimeZones, readTripQuote } from "@/lib/trip-quote";
 import { PublicError, StaleQuoteError } from "@/lib/errors";
 import { quoteRequestSchema } from "@/lib/validation";
 import { rateLimit, getClientIp } from "@/lib/rate-limit";
+import { lookupBlocked } from "@/lib/lookup-budget";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,8 +46,10 @@ export async function POST(req: Request) {
 
   const { trip: request, quote, ...options } = parsed.data;
   // Lookups cost money, so they keep the stricter limit.
-  if (request && !rateLimit(`quote-lookup:${ip}`, 10, 60_000).success) {
-    return tooManyRequests();
+  if (request) {
+    if (!rateLimit(`quote-lookup:${ip}`, 10, 60_000).success) return tooManyRequests();
+    const blocked = await lookupBlocked(ip, "quote");
+    if (blocked) return blocked;
   }
 
   try {

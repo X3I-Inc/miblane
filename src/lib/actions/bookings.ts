@@ -7,7 +7,7 @@ import { getSession } from "@/lib/auth";
 import { getStripe } from "@/lib/stripe";
 import { sendEmail } from "@/lib/email/send";
 import { toEmailBooking } from "@/lib/booking-service";
-import { toNumber } from "@/lib/utils";
+import { refundableAmount, toNumber } from "@/lib/utils";
 import type { BookingStatus } from "@prisma/client";
 
 async function guard() {
@@ -49,9 +49,16 @@ const STATUS = z.enum([
   "REFUNDED",
 ]);
 
+/** Statuses only cancelBooking / denyPendingBooking may set, because they
+ * refund what was paid. Setting them directly would keep the money. */
+const REFUND_STATUSES: readonly BookingStatus[] = ["CANCELLED", "REFUNDED"];
+
 export async function updateBookingStatus(id: string, status: string) {
   const session = await guard();
   const parsed = STATUS.parse(status) as BookingStatus;
+  if (REFUND_STATUSES.includes(parsed)) {
+    throw new Error("Use Cancel Booking, which also refunds the payment.");
+  }
 
   const booking = await prisma.booking.update({
     where: { id },
@@ -59,7 +66,6 @@ export async function updateBookingStatus(id: string, status: string) {
     include: { vehicle: true, driver: true },
   });
   await audit(session.sub, "booking.status", id, { status: parsed });
-  if (parsed === "CANCELLED") await expireOpenCheckout(id);
 
   if (parsed === "COMPLETED") sendEmail.rideCompleted(toEmailBooking(booking));
 
@@ -205,6 +211,15 @@ export async function cancelBooking(id: string, reason: string) {
     include: { payments: true, vehicle: true },
   });
   if (!booking) throw new Error("Booking not found");
+  // A cancelled booking can still hold money (e.g. one cancelled from the
+  // status dropdown before it refunded), so it may be cancelled again to
+  // refund it — but not re-emailed once there's nothing left to return.
+  if (
+    REFUND_STATUSES.includes(booking.status) &&
+    refundableAmount(booking.payments) <= 0.01
+  ) {
+    throw new Error("This booking is already cancelled.");
+  }
 
   if (booking.status === "AWAITING_PAYMENT") await expireOpenCheckout(id);
 

@@ -60,6 +60,17 @@ export function toNumber(v: unknown): number {
   return 0;
 }
 
+/** What can still be refunded from a booking's captured payments. */
+export function refundableAmount(
+  payments: { status: string; amount: unknown; amountRefunded: unknown }[],
+): number {
+  return round2(
+    payments
+      .filter((p) => p.status === "SUCCEEDED" || p.status === "PARTIALLY_REFUNDED")
+      .reduce((sum, p) => sum + toNumber(p.amount) - toNumber(p.amountRefunded), 0),
+  );
+}
+
 /** Round to 2 decimals. */
 export function round2(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;

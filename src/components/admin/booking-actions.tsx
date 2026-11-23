@@ -17,12 +17,15 @@ import { BOOKING_STATUS_LABELS } from "@/lib/constants";
 import { useTranslation } from "@/lib/i18n/language-context";
 import { formatCurrency } from "@/lib/utils";
 
+const CLOSED = ["CANCELLED", "REFUNDED"];
+
 interface Props {
   bookingId: string;
   status: string;
   driverId: string | null;
   adminNotes: string;
-  amountPaid: number;
+  /** Captured and not yet refunded — what Cancel or Deny would return. */
+  refundable: number;
   drivers: { id: string; name: string }[];
 }
 
@@ -31,7 +34,7 @@ export function BookingActions({
   status,
   driverId,
   adminNotes,
-  amountPaid,
+  refundable,
   drivers,
 }: Props) {
   const [pending, start] = useTransition();
@@ -77,7 +80,7 @@ export function BookingActions({
               className="h-auto min-h-10 flex-1 whitespace-normal border-destructive/40 text-destructive hover:bg-destructive/10"
               disabled={pending}
               onClick={() => {
-                if (!window.confirm(t.bookingDetail.denyConfirm(formatCurrency(amountPaid))))
+                if (!window.confirm(t.bookingDetail.denyConfirm(formatCurrency(refundable))))
                   return;
                 const reason = window.prompt(t.bookingDetail.denyReasonPrompt) ?? "Denied by admin";
                 run(
@@ -101,9 +104,14 @@ export function BookingActions({
             id="status-select"
             className="h-11 flex-1 rounded-md border border-input bg-background px-3 text-sm"
           >
-            {Object.keys(BOOKING_STATUS_LABELS).map((k) => (
-              <option key={k} value={k}>{(t.bookingStatus as Record<string, string>)[k]}</option>
-            ))}
+            {/* Cancelled/Refunded are only set by Cancel or Deny, which refund. */}
+            {Object.keys(BOOKING_STATUS_LABELS)
+              .filter((k) => !CLOSED.includes(k) || k === status)
+              .map((k) => (
+                <option key={k} value={k} disabled={CLOSED.includes(k)}>
+                  {(t.bookingStatus as Record<string, string>)[k]}
+                </option>
+              ))}
           </select>
           <Button
             disabled={pending}
@@ -163,7 +171,7 @@ export function BookingActions({
       <div className="space-y-4 rounded-lg border border-destructive/30 bg-destructive/5 p-4">
         <div className="text-sm font-medium text-destructive">{t.bookingDetail.dangerZone}</div>
 
-        {status !== "CANCELLED" && status !== "REFUNDED" && (
+        {(!CLOSED.includes(status) || refundable > 0) && (
           <div>
             <Button
               variant="outline"
@@ -171,22 +179,22 @@ export function BookingActions({
               disabled={pending}
               onClick={() => {
                 const confirmMsg =
-                  amountPaid > 0
-                    ? t.bookingDetail.cancelConfirmWithRefund(formatCurrency(amountPaid))
+                  refundable > 0
+                    ? t.bookingDetail.cancelConfirmWithRefund(formatCurrency(refundable))
                     : t.bookingDetail.cancelConfirmNoRefund;
                 if (!window.confirm(confirmMsg)) return;
                 const reason = window.prompt(t.bookingDetail.cancelReasonPrompt) ?? "Cancelled by admin";
                 run(
                   () => cancelBooking(bookingId, reason),
-                  amountPaid > 0 ? t.bookingDetail.msgBookingCancelledRefunded : t.bookingDetail.msgBookingCancelled,
+                  refundable > 0 ? t.bookingDetail.msgBookingCancelledRefunded : t.bookingDetail.msgBookingCancelled,
                 );
               }}
             >
               {t.bookingDetail.cancelBooking}
             </Button>
-            {amountPaid > 0 && (
+            {refundable > 0 && (
               <p className="mt-1.5 text-xs text-muted-foreground">
-                {t.bookingDetail.autoRefundNote(formatCurrency(amountPaid))}
+                {t.bookingDetail.autoRefundNote(formatCurrency(refundable))}
               </p>
             )}
           </div>

@@ -59,6 +59,7 @@ Fill in `.env`:
 | `STRIPE_WEBHOOK_SECRET` | From `stripe listen` or the dashboard |
 | `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | Places + Maps JS (referrer-restricted) |
 | `GOOGLE_MAPS_SERVER_API_KEY` | Places API (New) + Distance Matrix + Geocoding (IP-restricted) |
+| `GOOGLE_DAILY_LOOKUP_LIMIT` | Optional. Site-wide cap on paid Google lookups per day (default 2000); past it, quotes pause |
 | `RESEND_API_KEY` / `EMAIL_FROM` / `EMAIL_ADMIN_NOTIFICATIONS` | Email |
 
 > The app degrades gracefully in dev: without a Maps key, quotes fall back to a

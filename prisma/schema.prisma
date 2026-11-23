@@ -445,6 +445,16 @@ model Setting {
   @@index([key])
 }
 
+// ── Rate limits (shared by every serverless instance) ─────────
+
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
+}
+
 // ── Audit logs ────────────────────────────────────────────────
 
 model AuditLog {

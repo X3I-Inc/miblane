@@ -4,6 +4,7 @@ import { signPlace } from "@/lib/trip-quote";
 import { PublicError } from "@/lib/errors";
 import { placeSchema } from "@/lib/validation";
 import { rateLimit, getClientIp } from "@/lib/rate-limit";
+import { lookupBlocked } from "@/lib/lookup-budget";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,7 +16,8 @@ export const maxDuration = 30;
  * place signed, so the quote that follows doesn't pay to look it up again.
  */
 export async function POST(req: Request) {
-  if (!rateLimit(`place:${getClientIp(req.headers)}`, 15, 60_000).success) {
+  const ip = getClientIp(req.headers);
+  if (!rateLimit(`place:${ip}`, 15, 60_000).success) {
     return NextResponse.json({ error: "Too many requests. Please slow down." }, { status: 429 });
   }
 
@@ -33,6 +35,9 @@ export async function POST(req: Request) {
       { status: 422 },
     );
   }
+
+  const blocked = await lookupBlocked(ip, "place");
+  if (blocked) return blocked;
 
   try {
     const place = await resolvePlace(parsed.data);
