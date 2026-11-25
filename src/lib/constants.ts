@@ -12,9 +12,9 @@ import {
 /** Bookings must be made at least this many hours before pickup. */
 export const MIN_ADVANCE_HOURS = 6;
 
-/** Gratuity: the customer must choose a tip; it can never go below the
- * minimum, whether picked from the presets or entered as a custom value. */
-export const MIN_GRATUITY_PCT = 0.15;
+/** Gratuity: the customer must choose a tip, from the presets or as a custom
+ * value. Any tip from 0% (none) up to the maximum is allowed, never negative. */
+export const MIN_GRATUITY_PCT = 0;
 export const MAX_GRATUITY_PCT = 1;
 export const GRATUITY_PRESETS = [0.15, 0.2, 0.25] as const;
 

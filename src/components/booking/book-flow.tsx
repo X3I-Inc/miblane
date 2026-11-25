@@ -48,7 +48,7 @@ import {
   MAX_GRATUITY_PCT,
   MIN_GRATUITY_PCT,
 } from "@/lib/constants";
-import { formatCurrency, cn } from "@/lib/utils";
+import { formatCurrency, cn, round2 } from "@/lib/utils";
 import {
   LOCAL_TIMES_NOTE,
   customerTime,
@@ -137,6 +137,9 @@ const REFRESH_TEXT: Record<RefreshReason, string> = {
 
 /** Refresh slightly early, so a quote doesn't expire on its way to checkout. */
 const EXPIRY_MARGIN_MS = 10_000;
+
+/** Until the customer picks a tip, prices are shown without one. */
+const UNCHOSEN_TIP_PCT = 0;
 
 /** sessionStorage fallback so a trip survives even if the URL loses its
  * query params on the way back from Stripe (bfcache eviction, redirect
@@ -364,7 +367,7 @@ export function BookFlow() {
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   /** Customer must pick a tip: a preset, or "custom" with their own %.
-   * Nothing is preselected, and nothing below MIN_GRATUITY_PCT is allowed. */
+   * Nothing is preselected. A custom tip can be anything from 0% up, never negative. */
   const [tipChoice, setTipChoice] = useState<number | "custom" | null>(null);
   const [customTip, setCustomTip] = useState("");
   // Quote once typing pauses, not on every keystroke.
@@ -385,16 +388,19 @@ export function BookFlow() {
       : tipChoice;
   const customTipInvalid =
     tipChoice === "custom" && customTip.trim() !== "" && selectedTipPct === null;
-  // Until a tip is chosen, price at the minimum. Bus requests have no tip
-  // selector, so their estimate keeps the admin's gratuity rule.
+  // Until a tip is chosen (or while a custom one is blank or invalid), price
+  // without one. Bus requests have no tip selector, so their estimate keeps
+  // the admin's gratuity rule.
   const quotedPct =
-    tipChoice === "custom" ? Number(quotedCustomTip) / 100 : (tipChoice ?? MIN_GRATUITY_PCT);
+    tipChoice === "custom"
+      ? quotedCustomTip.trim() === "" ? NaN : Number(quotedCustomTip) / 100
+      : (tipChoice ?? UNCHOSEN_TIP_PCT);
   const gratuityPct =
     draft.vehicleGroup === "BUS"
       ? undefined
       : quotedPct >= MIN_GRATUITY_PCT && quotedPct <= MAX_GRATUITY_PCT
         ? quotedPct
-        : MIN_GRATUITY_PCT;
+        : UNCHOSEN_TIP_PCT;
   /** Only the newest quote response may set the displayed price. */
   const quoteRequestId = useRef(0);
   const [quoteFailed, setQuoteFailed] = useState(false);
@@ -558,7 +564,6 @@ export function BookFlow() {
       return;
     }
     fetchQuotes();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchQuotes, missingTrip]);
 
   // Keep a fallback copy of the last valid trip so it can survive the URL
@@ -656,7 +661,8 @@ export function BookFlow() {
           luggageMin: Math.min(...luggage),
           luggageMax: Math.max(...luggage),
           fits: fitting.length > 0,
-          price: rep.breakdown.total,
+          // The ride price alone; the tip is added once chosen.
+          price: round2(rep.breakdown.total - rep.breakdown.gratuity),
           representativeId: rep.vehicle.id,
           memberIds: members.map((m) => m.vehicle.id),
         };
@@ -682,7 +688,7 @@ export function BookFlow() {
       return;
     }
     if (selectedTipPct === null) {
-      setError(`Please choose a tip (minimum ${MIN_GRATUITY_PCT * 100}%).`);
+      setError("Please choose a tip, or enter 0 under Custom for none.");
       return;
     }
     if (!data) return;
@@ -761,7 +767,13 @@ export function BookFlow() {
 
   const isBusQuote = draft.vehicleGroup === "BUS";
 
-  const chargeNow = selected && selected.breakdown.total;
+  const tipChosen = selectedTipPct !== null && !tipPending;
+  /** What the trip costs before the tip, so tip + ride price = total. */
+  const ridePrice = selected
+    ? round2(selected.breakdown.total - selected.breakdown.gratuity)
+    : 0;
+  // No amount on the button until the tip that goes into it is chosen.
+  const chargeNow = selected && (isBusQuote || tipChosen) ? selected.breakdown.total : null;
 
   if (missingTrip && recovering) {
     return (
@@ -1057,7 +1069,7 @@ export function BookFlow() {
                           {formatCurrency(g.price)}
                         </div>
                         <div className="text-[11px] text-muted-foreground">
-                          Price includes taxes & gratuity
+                          Ride price · tip not included
                         </div>
                       </div>
                     </div>
@@ -1112,7 +1124,7 @@ export function BookFlow() {
                     <div className="mt-4 text-sm">
                       <div className="mb-4">
                         <Label className="mb-2 block">
-                          Tip for your chauffeur (min. {MIN_GRATUITY_PCT * 100}%)
+                          Tip for your chauffeur
                         </Label>
                         <div className="grid grid-cols-2 gap-2 min-[360px]:grid-cols-4">
                           {GRATUITY_PRESETS.map((pct) => (
@@ -1147,8 +1159,13 @@ export function BookFlow() {
                                 max={MAX_GRATUITY_PCT * 100}
                                 step="0.5"
                                 value={customTip}
+                                // A tip can't be negative, so the minus sign (and
+                                // exponent/plus forms) can't be typed at all.
+                                onKeyDown={(e) => {
+                                  if (["-", "+", "e", "E"].includes(e.key)) e.preventDefault();
+                                }}
                                 onChange={(e) => setCustomTip(e.target.value)}
-                                placeholder={`${MIN_GRATUITY_PCT * 100} or more`}
+                                placeholder="0 for none"
                                 aria-invalid={customTipInvalid}
                                 className="w-32 text-base lg:text-sm"
                               />
@@ -1158,32 +1175,43 @@ export function BookFlow() {
                               <p className="mt-1 text-xs text-destructive">
                                 {customTipPct > MAX_GRATUITY_PCT
                                   ? `Tip can be at most ${MAX_GRATUITY_PCT * 100}%.`
-                                  : `Tip must be at least ${MIN_GRATUITY_PCT * 100}%.`}
+                                  : "Tip can't be negative."}
                               </p>
                             )}
                           </div>
                         )}
                       </div>
-                      {selectedTipPct !== null && !tipPending && (
-                        <div className="mb-1 flex justify-between text-muted-foreground">
-                          <span>Tip ({Math.round(selectedTipPct * 1000) / 10}%)</span>
-                          <span>{formatCurrency(selected.breakdown.gratuity)}</span>
-                        </div>
-                      )}
+                      {/* The ride price on its own until a tip is chosen; then tip and total. */}
                       <div
                         aria-busy={loading}
-                        className={cn(
-                          "flex justify-between text-base font-semibold transition-opacity",
-                          loading && "opacity-50",
-                        )}
+                        className={cn("space-y-1 transition-opacity", loading && "opacity-50")}
                       >
-                        <span>Total</span>
-                        <span>{formatCurrency(selected.breakdown.total)}</span>
+                        <div
+                          className={cn(
+                            "flex justify-between",
+                            tipChosen ? "text-muted-foreground" : "text-base font-semibold",
+                          )}
+                        >
+                          <span>Ride price</span>
+                          <span>{formatCurrency(ridePrice)}</span>
+                        </div>
+                        {tipChosen && selectedTipPct !== null && (
+                          <>
+                            <div className="flex justify-between text-muted-foreground">
+                              <span>Tip ({Math.round(selectedTipPct * 1000) / 10}%)</span>
+                              <span>{formatCurrency(selected.breakdown.gratuity)}</span>
+                            </div>
+                            <div className="flex justify-between border-t pt-2 text-base font-semibold">
+                              <span>Total</span>
+                              <span>{formatCurrency(selected.breakdown.total)}</span>
+                            </div>
+                          </>
+                        )}
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {selectedTipPct === null
-                          ? `Total shown with the ${MIN_GRATUITY_PCT * 100}% minimum tip until you choose.`
-                          : "Price includes taxes & tip — no hidden fees."}
+                        {tipChosen
+                          ? "Price includes taxes & tip — no hidden fees."
+                          : "Choose a tip above to see your total."}
                       </p>
                     </div>
                   )}

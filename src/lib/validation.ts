@@ -120,7 +120,7 @@ export const createBookingSchema = z.object({
 
   gratuityPct: z
     .number({ message: "Please choose a tip (refresh the page if you don't see tip options)" })
-    .min(MIN_GRATUITY_PCT, `Tip must be at least ${MIN_GRATUITY_PCT * 100}%`)
+    .min(MIN_GRATUITY_PCT, "Tip can't be negative")
     .max(MAX_GRATUITY_PCT, "Tip is too high"),
 });
 
