@@ -1165,7 +1165,6 @@ export function BookFlow() {
                                   if (["-", "+", "e", "E"].includes(e.key)) e.preventDefault();
                                 }}
                                 onChange={(e) => setCustomTip(e.target.value)}
-                                placeholder="0 for none"
                                 aria-invalid={customTipInvalid}
                                 className="w-32 text-base lg:text-sm"
                               />
