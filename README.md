@@ -97,7 +97,9 @@ Copy the printed `whsec_…` into `STRIPE_WEBHOOK_SECRET`.
 2. Add all `.env` variables in the project settings.
 3. Set the production Stripe webhook endpoint to
    `https://YOUR_DOMAIN/api/webhooks/stripe` (events: `checkout.session.completed`,
-   `checkout.session.expired`, `charge.refunded`).
+   `checkout.session.async_payment_succeeded`, `checkout.session.expired`,
+   `charge.refunded`). Without `async_payment_succeeded`, bookings paid with a
+   delayed method (e.g. bank debit) are never confirmed.
 4. `vercel.json` already registers two crons: daily event archiving and hourly
    ride reminders. Set `CRON_SECRET` to protect them.
 

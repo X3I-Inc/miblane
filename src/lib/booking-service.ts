@@ -9,7 +9,7 @@ import { getVehicleCategoryLabel, MIN_ADVANCE_HOURS } from "./constants";
 import { PublicError, StaleQuoteError } from "./errors";
 import type { EmailBooking } from "./email/templates";
 import type { CreateBookingInput } from "./validation";
-import type { Booking, Vehicle } from "@prisma/client";
+import { Prisma, type Booking, type Vehicle } from "@prisma/client";
 
 /** Thrown for expected, client-fixable booking problems (e.g. capacity) —
  * distinct from unexpected server errors so API routes can return 400
@@ -186,12 +186,37 @@ export async function createPendingBooking(input: CreateBookingInput) {
   return { booking, chargeNow: round2(chargeNow), breakdown };
 }
 
-async function nextInvoiceNumber(): Promise<string> {
+/**
+ * The next invoice number, e.g. INV-2026-0042. Must run inside the
+ * transaction that creates the invoice: the counter row stays locked until
+ * it commits, so payments confirmed at the same moment queue up and each get
+ * their own number, and a rolled-back payment gives its number back. It also
+ * never goes below the highest number already issued, so an invoice numbered
+ * some other way can't jam it.
+ */
+async function nextInvoiceNumber(tx: Prisma.TransactionClient): Promise<string> {
   const year = new Date().getFullYear();
-  const count = await prisma.invoice.count({
-    where: { number: { startsWith: `INV-${year}-` } },
-  });
-  return `INV-${year}-${String(count + 1).padStart(4, "0")}`;
+  const pattern = `^INV-${year}-[0-9]+$`;
+  const rows = await tx.$queryRaw<{ last: number }[]>`
+    WITH issued AS (
+      SELECT COALESCE(MAX(CAST(split_part("number", '-', 3) AS INTEGER)), 0) AS n
+      FROM "Invoice"
+      WHERE "number" ~ ${pattern}
+    )
+    INSERT INTO "InvoiceCounter" ("year", "last")
+    SELECT ${year}, n + 1 FROM issued
+    ON CONFLICT ("year") DO UPDATE
+      SET "last" = GREATEST("InvoiceCounter"."last", (SELECT n FROM issued)) + 1
+    RETURNING "last"`;
+  const last = Number(rows[0]?.last);
+  if (!Number.isInteger(last) || last < 1) throw new Error("Could not allocate an invoice number");
+  return `INV-${year}-${String(last).padStart(4, "0")}`;
+}
+
+function isUniqueViolation(err: unknown, field: string): boolean {
+  if (!(err instanceof Prisma.PrismaClientKnownRequestError) || err.code !== "P2002") return false;
+  const target = (err.meta as { target?: unknown } | undefined)?.target;
+  return Array.isArray(target) ? target.includes(field) : String(target ?? "").includes(field);
 }
 
 /**
@@ -242,69 +267,83 @@ export async function confirmBookingPaid(params: {
 
   const newAmountPaid = round2(toNumber(booking.amountPaid) + params.amount);
 
-  const updated = await prisma.$transaction(async (tx) => {
-    if (payment) {
-      await tx.payment.update({
-        where: { id: payment.id },
+  let updated;
+  try {
+    updated = await prisma.$transaction(async (tx) => {
+      if (payment) {
+        await tx.payment.update({
+          where: { id: payment.id },
+          data: {
+            status: "SUCCEEDED",
+            stripePaymentIntentId: params.paymentIntentId ?? undefined,
+            stripeChargeId: params.chargeId ?? undefined,
+            stripeCheckoutId: params.checkoutId ?? undefined,
+            receiptUrl: params.receiptUrl ?? undefined,
+          },
+        });
+      }
+
+      // Paid, but not yet CONFIRMED — an admin has to approve or deny it
+      // first (via the dashboard or the buttons in adminNewBooking's email).
+      const b = await tx.booking.update({
+        where: { id: booking.id },
         data: {
-          status: "SUCCEEDED",
-          stripePaymentIntentId: params.paymentIntentId ?? undefined,
-          stripeChargeId: params.chargeId ?? undefined,
-          stripeCheckoutId: params.checkoutId ?? undefined,
-          receiptUrl: params.receiptUrl ?? undefined,
+          status: "PENDING",
+          amountPaid: newAmountPaid,
+          stripeCustomerId: params.stripeCustomerId ?? undefined,
+          stripePaymentMethodId: params.stripePaymentMethodId ?? undefined,
+        },
+        include: { vehicle: true },
+      });
+
+      const isFullyPaid = newAmountPaid >= toNumber(booking.total);
+
+      if (!booking.invoice) {
+        const number = await nextInvoiceNumber(tx);
+        await tx.invoice.create({
+          data: {
+            number,
+            bookingId: booking.id,
+            status: isFullyPaid ? "PAID" : "ISSUED",
+            currency: booking.currency,
+            subtotal: booking.subtotal,
+            gratuity: booking.gratuity,
+            taxes: booking.taxes,
+            total: booking.total,
+            lineItems: booking.quoteBreakdown as object,
+            paidAt: isFullyPaid ? new Date() : null,
+          },
+        });
+      } else if (isFullyPaid && booking.invoice.status !== "PAID") {
+        await tx.invoice.update({
+          where: { id: booking.invoice.id },
+          data: { status: "PAID", paidAt: new Date() },
+        });
+      }
+
+      await tx.auditLog.create({
+        data: {
+          action: "booking.paid",
+          entity: "Booking",
+          entityId: booking.id,
+          metadata: { amount: params.amount, reference: booking.reference },
         },
       });
-    }
 
-    // Paid, but not yet CONFIRMED — an admin has to approve or deny it
-    // first (via the dashboard or the buttons in adminNewBooking's email).
-    const b = await tx.booking.update({
-      where: { id: booking.id },
-      data: {
-        status: "PENDING",
-        amountPaid: newAmountPaid,
-        stripeCustomerId: params.stripeCustomerId ?? undefined,
-        stripePaymentMethodId: params.stripePaymentMethodId ?? undefined,
-      },
-      include: { vehicle: true },
+      return b;
     });
-
-    const isFullyPaid = newAmountPaid >= toNumber(booking.total);
-
-    if (!booking.invoice) {
-      const number = await nextInvoiceNumber();
-      await tx.invoice.create({
-        data: {
-          number,
-          bookingId: booking.id,
-          status: isFullyPaid ? "PAID" : "ISSUED",
-          currency: booking.currency,
-          subtotal: booking.subtotal,
-          gratuity: booking.gratuity,
-          taxes: booking.taxes,
-          total: booking.total,
-          lineItems: booking.quoteBreakdown as object,
-          paidAt: isFullyPaid ? new Date() : null,
-        },
-      });
-    } else if (isFullyPaid && booking.invoice.status !== "PAID") {
-      await tx.invoice.update({
-        where: { id: booking.invoice.id },
-        data: { status: "PAID", paidAt: new Date() },
-      });
+  } catch (err) {
+    // The webhook and the customer's return to the confirmation page often
+    // confirm the same payment at the same moment. Whichever commits first
+    // wins; the other trips over its invoice and has nothing left to do.
+    if (isUniqueViolation(err, "bookingId")) {
+      return (await prisma.booking.findUnique({
+        where: { id: booking.id },
+        include: { vehicle: true },
+      }))!;
     }
-
-    await tx.auditLog.create({
-      data: {
-        action: "booking.paid",
-        entity: "Booking",
-        entityId: booking.id,
-        metadata: { amount: params.amount, reference: booking.reference },
-      },
-    });
-
-    return b;
-  });
+    throw err;
+  }
 
   const invoice = await prisma.invoice.findUnique({
     where: { bookingId: booking.id },

@@ -99,7 +99,11 @@ export function BookingActions({
       <div>
         <Label className="mb-2 block">{t.bookingDetail.updateStatus}</Label>
         <div className="flex gap-2">
+          {/* Keyed on the saved status so the select resets to it after any
+              change (e.g. Confirm Booking); otherwise it keeps showing the old
+              value and Save would quietly put the booking back. */}
           <select
+            key={status}
             defaultValue={status}
             id="status-select"
             className="h-11 flex-1 rounded-md border border-input bg-background px-3 text-sm"
@@ -117,6 +121,7 @@ export function BookingActions({
             disabled={pending}
             onClick={() => {
               const el = document.getElementById("status-select") as HTMLSelectElement;
+              if (el.value === status) return; // nothing changed; don't re-save or re-email
               run(() => updateBookingStatus(bookingId, el.value), t.bookingDetail.msgStatusUpdated);
             }}
           >
@@ -130,6 +135,7 @@ export function BookingActions({
         <Label className="mb-2 block">{t.bookingDetail.assignDriver}</Label>
         <div className="flex gap-2">
           <select
+            key={driverId ?? ""}
             defaultValue={driverId ?? ""}
             id="driver-select"
             className="h-11 flex-1 rounded-md border border-input bg-background px-3 text-sm"

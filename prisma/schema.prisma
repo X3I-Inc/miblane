@@ -316,6 +316,13 @@ model Invoice {
   @@index([number])
 }
 
+// Last invoice number issued per year. Incremented in the same transaction
+// that creates the invoice, so concurrent payments get distinct numbers.
+model InvoiceCounter {
+  year Int @id
+  last Int
+}
+
 // ── Pricing rules (admin adjustable) ──────────────────────────
 
 model PricingRule {
