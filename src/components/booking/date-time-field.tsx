@@ -123,7 +123,7 @@ function FieldShell({
       window.removeEventListener("resize", reposition);
       window.removeEventListener("scroll", reposition, true);
     };
-  }, [open, wrapRef]);
+  }, [open, wrapRef, panelRef]);
 
   return (
     <div ref={wrapRef} className="relative">

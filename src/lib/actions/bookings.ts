@@ -125,7 +125,7 @@ export async function denyPendingBooking(id: string, reason: string) {
     const remaining = toNumber(payment.amount) - toNumber(payment.amountRefunded);
     if (remaining > 0.01) {
       const stripe = getStripe();
-      const refund = await stripe.refunds.create({
+      await stripe.refunds.create({
         ...(payment.stripePaymentIntentId
           ? { payment_intent: payment.stripePaymentIntentId }
           : { charge: payment.stripeChargeId! }),

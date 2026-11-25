@@ -6,10 +6,10 @@ export default function NotFound() {
     <div className="flex min-h-screen flex-col items-center justify-center gradient-obsidian px-4 text-center text-white">
       <div className="text-xs uppercase tracking-luxe text-gold">404</div>
       <h1 className="mt-4 font-serif text-4xl font-semibold sm:text-5xl">
-        This road doesn't exist
+        This road doesn&apos;t exist
       </h1>
       <p className="mt-4 max-w-md text-white/60">
-        The page you're looking for has moved or never existed. Let's get you back
+        The page you&apos;re looking for has moved or never existed. Let&apos;s get you back
         on route.
       </p>
       <div className="mt-8 flex gap-3">

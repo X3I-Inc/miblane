@@ -50,7 +50,7 @@ export default function AboutPage() {
                   region, its traffic, and its venues is second to none.
                 </p>
                 <p>
-                  MiB Lane is more than a ride. It's a standard of service defined
+                  MiB Lane is more than a ride. It&apos;s a standard of service defined
                   by discretion, precision, and genuine hospitality.
                 </p>
               </div>

@@ -263,7 +263,7 @@ export default async function ConfirmationPage({
             <a href={`tel:${env.companyPhone.replace(/[^+\d]/g, "")}`} className="text-gold">
               {env.companyPhone}
             </a>{" "}
-            — we're available around the clock.
+            — we&apos;re available around the clock.
           </p>
         </div>
       </main>

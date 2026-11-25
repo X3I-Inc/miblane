@@ -5,7 +5,6 @@ import {
   CalendarDays,
   Car,
   Check,
-  ChevronRight,
   Clock,
   MapPin,
   Navigation,
