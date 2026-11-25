@@ -369,6 +369,9 @@ export function BookFlow() {
   /** Customer must pick a tip: a preset, or "custom" with their own %.
    * Nothing is preselected. A custom tip can be anything from 0% up, never negative. */
   const [tipChoice, setTipChoice] = useState<number | "custom" | null>(null);
+  /** Set when Pay is pressed without a valid tip, to point the customer at it. */
+  const [tipNudge, setTipNudge] = useState(false);
+  const tipSectionRef = useRef<HTMLDivElement>(null);
   const [customTip, setCustomTip] = useState("");
   // Quote once typing pauses, not on every keystroke.
   const [quotedCustomTip, setQuotedCustomTip] = useState("");
@@ -683,12 +686,13 @@ export function BookFlow() {
   const submit = async () => {
     if (!selected) return;
     setError(null);
-    if (!form.customerName.trim() || !form.customerEmail.trim() || !fullPhone) {
-      setError("Please complete your name, email, and phone.");
+    if (selectedTipPct === null) {
+      setTipNudge(true);
+      tipSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
-    if (selectedTipPct === null) {
-      setError("Please choose a tip, or enter 0 under Custom for none.");
+    if (!form.customerName.trim() || !form.customerEmail.trim() || !fullPhone) {
+      setError("Please complete your name, email, and phone.");
       return;
     }
     if (!data) return;
@@ -768,6 +772,8 @@ export function BookFlow() {
   const isBusQuote = draft.vehicleGroup === "BUS";
 
   const tipChosen = selectedTipPct !== null && !tipPending;
+  /** No usable tip yet (none picked, or a custom one that's blank or invalid). */
+  const tipMissing = !isBusQuote && !!selected && selectedTipPct === null;
   /** What the trip costs before the tip, so tip + ride price = total. */
   const ridePrice = selected
     ? round2(selected.breakdown.total - selected.breakdown.gratuity)
@@ -1122,7 +1128,13 @@ export function BookFlow() {
                     </p>
                   ) : (
                     <div className="mt-4 text-sm">
-                      <div className="mb-4">
+                      <div
+                        ref={tipSectionRef}
+                        className={cn(
+                          "mb-4 rounded-lg transition-shadow",
+                          tipMissing && tipNudge && "ring-2 ring-destructive ring-offset-4 ring-offset-card",
+                        )}
+                      >
                         <Label className="mb-2 block">
                           Tip for your chauffeur
                         </Label>
@@ -1165,6 +1177,7 @@ export function BookFlow() {
                                   if (["-", "+", "e", "E"].includes(e.key)) e.preventDefault();
                                 }}
                                 onChange={(e) => setCustomTip(e.target.value)}
+                                aria-label="Custom tip percentage"
                                 aria-invalid={customTipInvalid}
                                 className="w-32 text-base lg:text-sm"
                               />
@@ -1178,6 +1191,12 @@ export function BookFlow() {
                               </p>
                             )}
                           </div>
+                        )}
+                        {/* Shown here because Pay scrolls the customer to this spot. */}
+                        {tipMissing && tipNudge && !customTipInvalid && (
+                          <p role="alert" className="mt-2 text-xs font-medium text-destructive">
+                            Tip not selected. Choose one to continue, or enter 0 under Custom for no tip.
+                          </p>
                         )}
                       </div>
                       {/* The ride price on its own until a tip is chosen; then tip and total. */}
@@ -1444,6 +1463,13 @@ export function BookFlow() {
               {error && !submitting && (
                 <p className="mt-3 text-sm text-destructive">{error}</p>
               )}
+              {tipMissing && (
+                <p className={cn("mt-3 text-sm", tipNudge ? "text-destructive" : "text-muted-foreground")}>
+                  {customTipInvalid
+                    ? "Fix the tip amount above to continue."
+                    : "Choose a tip above to continue (enter 0 under Custom for no tip)."}
+                </p>
+              )}
 
               <Button
                 variant="gold"
@@ -1454,7 +1480,7 @@ export function BookFlow() {
                   submitting ||
                   loading ||
                   quoteFailed ||
-                  (!isBusQuote && (selectedTipPct === null || tipPending))
+                  (!isBusQuote && tipPending)
                 }
               >
                 {submitting ? (
