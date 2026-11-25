@@ -54,6 +54,31 @@ function joinDT(date: string, time: string) {
   return date ? `${date}T${time || "12:00"}` : "";
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Milliseconds of a wall-clock time, compared only with other wall-clock times. */
+const wallMs = (wall: string) => Date.parse(`${wall}:00Z`);
+/** A wall-clock "YYYY-MM-DDTHH:mm" moved by `ms`, with no timezone involved. */
+function shiftWall(wall: string, ms: number): string {
+  return new Date(wallMs(wall) + ms).toISOString().slice(0, 16);
+}
+
+/**
+ * The return after the pickup moves. A return the new pickup would reach or
+ * pass keeps the time the customer chose and the same number of days after
+ * the pickup as before (a day later still if that isn't after the pickup).
+ */
+function returnAfterPickupMove(prevPickup: string, nextPickup: string, returnAt: string): string {
+  if (!returnAt || !nextPickup || returnAt > nextPickup) return returnAt;
+  const dayOf = (wall: string) => wallMs(`${splitDT(wall).date}T00:00`);
+  const daysAfter =
+    prevPickup && prevPickup < returnAt
+      ? Math.round((dayOf(returnAt) - dayOf(prevPickup)) / DAY_MS)
+      : 0;
+  const date = shiftWall(`${splitDT(nextPickup).date}T00:00`, daysAfter * DAY_MS).slice(0, 10);
+  const moved = joinDT(date, splitDT(returnAt).time);
+  return moved > nextPickup ? moved : shiftWall(moved, DAY_MS);
+}
+
 function CounterBox({
   label,
   icon: Icon,
@@ -121,6 +146,13 @@ export function BookingWidget({
 
   const set = <K extends keyof BookingDraft>(key: K, val: BookingDraft[K]) =>
     setDraft((d) => ({ ...d, [key]: val }));
+  /** Moving the pickup past the return carries the return along with it. */
+  const setPickupAt = (pickupAt: string) =>
+    setDraft((d) => ({
+      ...d,
+      pickupAt,
+      returnAt: returnAfterPickupMove(d.pickupAt, pickupAt, d.returnAt),
+    }));
 
   // Let the hero service pills drive the active booking type in place.
   useEffect(() => {
@@ -227,6 +259,9 @@ export function BookingWidget({
   /** "Mountain Standard Time", for the date picked or else today. */
   const zoneName = (wall: string, zone: string) =>
     timeZoneName(fromWallTime(wall, zone) ?? new Date(), zone);
+  const pickupZoneName = pickupZone ? zoneName(draft.pickupAt, pickupZone) : undefined;
+  const returnZoneName =
+    isRoundTrip && dropoffZone ? zoneName(draft.returnAt, dropoffZone) : undefined;
 
   return (
     <MapsProvider>
@@ -325,12 +360,12 @@ export function BookingWidget({
               value={pickup.date}
               min={pickupToday}
               today={pickupToday}
-              onChange={(d) => set("pickupAt", joinDT(d, pickup.time))}
+              onChange={(d) => setPickupAt(joinDT(d, pickup.time))}
             />
             <TimeField
               label="Pickup time"
               value={pickup.time}
-              onChange={(t) => set("pickupAt", joinDT(pickup.date, t))}
+              onChange={(t) => setPickupAt(joinDT(pickup.date, t))}
             />
           </div>
 
@@ -353,11 +388,16 @@ export function BookingWidget({
           )}
 
           <p className="px-1 text-[11px] leading-snug text-muted-foreground" aria-live="polite">
-            {pickupZone && <>Pickup time is {zoneName(draft.pickupAt, pickupZone)}. </>}
-            {isRoundTrip && dropoffZone && (
-              <>Return time is {zoneName(draft.returnAt, dropoffZone)}, at the drop-off. </>
+            {pickupZoneName && pickupZoneName === returnZoneName ? (
+              // Same zone at both ends: say it once.
+              <>Pickup and return times are {pickupZoneName}.</>
+            ) : (
+              <>
+                {pickupZoneName && <>Pickup time is {pickupZoneName}. </>}
+                {returnZoneName && <>Return time is {returnZoneName}, at the drop-off. </>}
+                {LOCAL_TIMES_NOTE}
+              </>
             )}
-            {LOCAL_TIMES_NOTE}
           </p>
 
           {/* Passengers / luggage */}
