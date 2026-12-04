@@ -1,9 +1,9 @@
 import "server-only";
 import { env } from "./env";
 import { PublicError } from "./errors";
-import { AIRPORTS, SERVICE_AREA_BOUNDS, isAirportPlace } from "./constants";
+import { US_AIRPORTS, isAirportPlace } from "./constants";
 import { formatPlaceAddress } from "./place-address";
-import { isTimeZone } from "./trip-time";
+import { isTimeZone, stateTimeZone, timeZoneFromAddress } from "./trip-time";
 import { isFeatureId, type LatLng } from "./maps";
 
 /** What the browser may send about a place. */
@@ -27,7 +27,7 @@ export interface TripPlace {
   address: string;
   location?: LatLng;
   hint?: LatLng;
-  /** Unknown only when Google was down. Times are San Francisco's then. */
+  /** Unknown only when Google was down and the text names no state. Times are San Francisco's then. */
   timeZone?: string;
   isAirport: boolean;
   checks: PlaceCheck[];
@@ -136,12 +136,11 @@ async function placeDetails(placeId: string, key: string): Promise<Lookup<FoundP
   return { state: "unavailable" };
 }
 
-/** Stands in for Geocoding when that alone is down. */
+/** Stands in for Geocoding when that alone is down. Nationwide, like findByText. */
 async function searchText(
   text: string,
   key: string,
 ): Promise<Lookup<FoundPlace & { placeId: string }>> {
-  const { south, west, north, east } = SERVICE_AREA_BOUNDS;
   try {
     const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
       method: "POST",
@@ -155,12 +154,6 @@ async function searchText(
         languageCode: "en",
         regionCode: "US",
         pageSize: 1,
-        locationBias: {
-          rectangle: {
-            low: { latitude: south, longitude: west },
-            high: { latitude: north, longitude: east },
-          },
-        },
       }),
       cache: "no-store",
       signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
@@ -218,23 +211,10 @@ async function geocode(
   return { state: "unavailable" };
 }
 
-/** Each state's main timezone. Only for the Geocoding fallback, which gives none. */
-const STATE_TIME_ZONES: Record<string, string> = {
-  "America/Los_Angeles": "CA NV OR WA",
-  "America/Denver": "CO ID MT NM UT WY",
-  "America/Phoenix": "AZ",
-  "America/Chicago": "AL AR IL IA KS LA MN MS MO NE ND OK SD TN TX WI",
-  "America/New_York": "CT DC DE FL GA IN KY MA MD ME MI NC NH NJ NY OH PA RI SC VA VT WV",
-  "America/Anchorage": "AK",
-  "Pacific/Honolulu": "HI",
-};
-
 function timeZoneOf(found: FoundPlace): string | undefined {
   if (isTimeZone(found.timeZone)) return found.timeZone;
-  const state = stateOf(found);
-  return Object.keys(STATE_TIME_ZONES).find(
-    (zone) => !!state && STATE_TIME_ZONES[zone].split(" ").includes(state),
-  );
+  // Only the Geocoding fallback gives no zone.
+  return stateTimeZone(stateOf(found));
 }
 
 /** Drops notes typed after an address ("..., CA 94105, USA gate 3"). */
@@ -268,16 +248,16 @@ function stateOf(found: FoundPlace): string | undefined {
     ?.short_name;
 }
 
-/** Where Google puts this text, as a map app would for the driver. */
+/**
+ * Where Google puts this text, as a map app would for the driver. Anywhere in
+ * the US: a Bay Area bias would move "1 Main St" from a Miami trip to San
+ * Francisco. Text only comes here without a city when suggestions were down.
+ */
 async function findByText(
   text: string,
   key: string,
 ): Promise<Lookup<FoundPlace & { placeId: string }>> {
-  const { south, west, north, east } = SERVICE_AREA_BOUNDS;
-  const found = await geocode(
-    { address: text, components: "country:US", bounds: `${south},${west}|${north},${east}` },
-    key,
-  );
+  const found = await geocode({ address: text, components: "country:US" }, key);
   return found.state === "unavailable" ? searchText(text, key) : found;
 }
 
@@ -313,6 +293,8 @@ export async function resolvePlace(input: PlaceInput): Promise<TripPlace> {
   const unverified = (text: string): TripPlace => ({
     address: `Unverified: ${text}`.slice(0, 300),
     hint: input.hint,
+    // A guess from the state it names; staff are told to confirm the time.
+    timeZone: timeZoneFromAddress(text),
     // Only the text is left to spot an airport with.
     isAirport: !!isAirportPlace(text),
     checks: ["unverified"],
@@ -326,7 +308,7 @@ export async function resolvePlace(input: PlaceInput): Promise<TripPlace> {
 
   if (!placeId) {
     // Geocoding reads a bare "OAK" as a precinct in Nebraska.
-    const airport = AIRPORTS.find(({ code }) =>
+    const airport = US_AIRPORTS.find(({ code }) =>
       new RegExp(`^${code}( airport)?$`, "i").test(input.text),
     );
     let typed = await findByText(airport?.place ?? input.text, key);
