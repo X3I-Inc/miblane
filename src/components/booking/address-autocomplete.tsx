@@ -5,7 +5,7 @@ import { Autocomplete } from "@react-google-maps/api";
 import { MapPin } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useMaps } from "./maps-loader";
-import { SERVICE_AREA_BOUNDS } from "@/lib/constants";
+import { searchBounds, type LatLngLiteral } from "@/lib/geo-bias";
 import { formatPlaceAddress } from "@/lib/place-address";
 
 export interface PlaceValue {
@@ -24,6 +24,7 @@ export function AddressAutocomplete({
   placeholder,
   id,
   bare = false,
+  near,
 }: {
   value: PlaceValue;
   onChange: (v: PlaceValue) => void;
@@ -31,6 +32,9 @@ export function AddressAutocomplete({
   id?: string;
   /** Borderless, iconless style for use inside a grouped field container. */
   bare?: boolean;
+  /** A city to lean suggestions towards (a destination page). Otherwise
+   * Google leans to where the customer is, and any US address can come up. */
+  near?: LatLngLiteral;
 }) {
   const { isLoaded } = useMaps();
   const acRef = useRef<google.maps.places.Autocomplete | null>(null);
@@ -85,12 +89,16 @@ export function AddressAutocomplete({
       onLoad={(ac) => {
         acRef.current = ac;
         ac.setComponentRestrictions({ country: ["us"] });
-        ac.setBounds(
-          new google.maps.LatLngBounds(
-            { lat: SERVICE_AREA_BOUNDS.south, lng: SERVICE_AREA_BOUNDS.west },
-            { lat: SERVICE_AREA_BOUNDS.north, lng: SERVICE_AREA_BOUNDS.east },
-          ),
-        );
+        const box = searchBounds(near);
+        if (box) {
+          ac.setBounds(
+            new google.maps.LatLngBounds(
+              { lat: box.south, lng: box.west },
+              { lat: box.north, lng: box.east },
+            ),
+          );
+        }
+        // Only a lean: addresses outside the box still come up.
         ac.setOptions({ strictBounds: false });
       }}
       onPlaceChanged={handlePlaceChanged}

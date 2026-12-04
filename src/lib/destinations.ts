@@ -199,6 +199,14 @@ export const DESTINATIONS: Destination[] = [
   },
 ];
 
+/** Search title and description for a city page. */
+export function destinationMeta(d: Destination): { title: string; description: string } {
+  return {
+    title: `Car Service in ${d.name}, ${d.state} | MiB Lane`,
+    description: `Premium chauffeured car service in ${d.name}, ${d.stateName}: airport transfers (${d.airports.join(", ")}), hourly chauffeurs and charter buses. Fixed prices, quoted instantly.`,
+  };
+}
+
 export function getDestination(slug: string): Destination | null {
   return DESTINATIONS.find((d) => d.slug === slug) ?? null;
 }

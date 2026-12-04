@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { BookingWidget } from "@/components/booking/booking-widget";
 import type { BookingType, VehicleGroup } from "@/lib/booking-draft";
+import type { LatLngLiteral } from "@/lib/geo-bias";
 import { cn } from "@/lib/utils";
 
 type ServiceCategory = "CHAUFFEUR" | "AIRPORT" | "CHARTER_BUS";
@@ -33,6 +34,11 @@ export function ServiceBookingHero({
   defaultType = "ONE_WAY",
   breadcrumbHref = "/",
   breadcrumbLabel = "Home",
+  passengers = "1–56 passengers",
+  near,
+  timeZone,
+  airportCodes,
+  submitLabel,
 }: {
   image?: string;
   video?: string;
@@ -43,6 +49,12 @@ export function ServiceBookingHero({
   defaultType?: BookingType;
   breadcrumbHref?: string;
   breadcrumbLabel?: string;
+  passengers?: string;
+  /** A destination page's city: suggestions lean to it, and "today" is its date. */
+  near?: LatLngLiteral;
+  timeZone?: string;
+  airportCodes?: readonly string[];
+  submitLabel?: string;
 }) {
   const [category, setCategory] = useState<ServiceCategory>(
     defaultType === "AIRPORT_TRANSFER" ? "AIRPORT" : "CHAUFFEUR",
@@ -134,7 +146,7 @@ export function ServiceBookingHero({
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <span className="flex items-center gap-2 text-sm font-medium text-white/80">
-              <Users className="h-4 w-4" /> 1–56 passengers
+              <Users className="h-4 w-4" /> {passengers}
             </span>
             <Link
               href="/services/corporate-travel"
@@ -150,6 +162,10 @@ export function ServiceBookingHero({
               controlledType={effectiveType}
               onTypeChange={setTripType}
               controlledVehicleGroup={effectiveVehicleGroup}
+              near={near}
+              timeZone={timeZone}
+              airportCodes={airportCodes}
+              submitLabel={submitLabel}
             />
           </div>
 

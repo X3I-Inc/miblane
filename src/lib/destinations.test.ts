@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DESTINATIONS, getDestination } from "./destinations";
+import { DESTINATIONS, destinationMeta, getDestination } from "./destinations";
 import { US_AIRPORTS } from "./constants";
 import { isTimeZone, stateTimeZone } from "./trip-time";
 
@@ -56,6 +56,14 @@ describe("destinations", () => {
       expect(d.airports.length, d.slug).toBeGreaterThan(0);
       for (const code of d.airports) expect(codes.has(code), `${d.slug} ${code}`).toBe(true);
     }
+  });
+
+  it("titles each page for search", () => {
+    const orlando = getDestination("orlando")!;
+    const meta = destinationMeta(orlando);
+    expect(meta.title).toBe("Car Service in Orlando, FL | MiB Lane");
+    expect(meta.description).toContain("Orlando, Florida");
+    expect(meta.description.length).toBeLessThanOrEqual(200);
   });
 
   it("finds a city by slug", () => {
