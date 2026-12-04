@@ -26,6 +26,31 @@ export function isTimeZone(zone: unknown): zone is string {
   }
 }
 
+/** Each state's main timezone, for when Google names none (Geocoding, or an outage). */
+const STATE_TIME_ZONES: Record<string, string> = {
+  "America/Los_Angeles": "CA NV OR WA",
+  "America/Denver": "CO ID MT NM UT WY",
+  "America/Phoenix": "AZ",
+  "America/Chicago": "AL AR IL IA KS LA MN MS MO NE ND OK SD TN TX WI",
+  "America/New_York": "CT DC DE FL GA IN KY MA MD ME MI NC NH NJ NY OH PA RI SC VA VT WV",
+  "America/Anchorage": "AK",
+  "Pacific/Honolulu": "HI",
+};
+
+/** "FL" → "America/New_York". */
+export function stateTimeZone(state: string | undefined): string | undefined {
+  if (!state) return undefined;
+  return Object.keys(STATE_TIME_ZONES).find((zone) =>
+    STATE_TIME_ZONES[zone].split(" ").includes(state.toUpperCase()),
+  );
+}
+
+/** The zone of the state an address names ("..., Miami, FL 33139"), if it names one. */
+export function timeZoneFromAddress(text: string): string | undefined {
+  const state = /,\s*([A-Z]{2})(?:\s+\d{5}(?:-\d{4})?)?\s*(?:,\s*USA)?\s*$/.exec(text.trim())?.[1];
+  return stateTimeZone(state);
+}
+
 /** What a clock in `zone` reads at that instant, as a wall time. */
 export function wallTimeIn(at: Date, zone: string = SF_TIME_ZONE): string {
   const parts = new Intl.DateTimeFormat("en-US", {

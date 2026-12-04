@@ -33,6 +33,7 @@ import {
 import { cn } from "@/lib/utils";
 import { LOCAL_TIMES_NOTE, fromWallTime, timeZoneName, wallTimeIn } from "@/lib/trip-time";
 import { usePlaceTimeZone } from "./use-place-time-zone";
+import type { LatLngLiteral } from "@/lib/geo-bias";
 
 const TABS: { value: BookingType; label: string }[] = [
   { value: "ONE_WAY", label: "One-way" },
@@ -127,11 +128,22 @@ export function BookingWidget({
   onTypeChange,
   controlledVehicleGroup,
   initialDraft,
+  near,
+  timeZone,
+  airportCodes,
+  submitLabel = "Search",
 }: {
   controlledType?: BookingType;
   onTypeChange?: (t: BookingType) => void;
   controlledVehicleGroup?: BookingDraft["vehicleGroup"];
   initialDraft?: BookingDraft;
+  /** A destination page's city, for address suggestions to lean towards. */
+  near?: LatLngLiteral;
+  /** That city's zone, for "today" until a pickup is picked. */
+  timeZone?: string;
+  /** The airports the terminal picker offers; all of ours when unset. */
+  airportCodes?: readonly string[];
+  submitLabel?: string;
 } = {}) {
   const router = useRouter();
   const [draft, setDraft] = useState<BookingDraft>(initialDraft ?? emptyDraft());
@@ -194,6 +206,10 @@ export function BookingWidget({
     }));
   };
 
+  const terminalAirports = airportCodes
+    ? AIRPORTS.filter((ap) => airportCodes.includes(ap.code))
+    : AIRPORTS;
+
   const isHourly = draft.type === "HOURLY";
   const isAirport = draft.type === "AIRPORT_TRANSFER";
   const isRoundTrip = draft.type === "ROUND_TRIP";
@@ -255,7 +271,7 @@ export function BookingWidget({
   };
 
   const todayAt = (zone?: string) => wallTimeIn(new Date(), zone).slice(0, 10);
-  const pickupToday = todayAt(pickupZone);
+  const pickupToday = todayAt(pickupZone ?? timeZone);
   /** "Mountain Standard Time", for the date picked or else today. */
   const zoneName = (wall: string, zone: string) =>
     timeZoneName(fromWallTime(wall, zone) ?? new Date(), zone);
@@ -311,6 +327,7 @@ export function BookingWidget({
                   bare
                   value={{ address: draft.pickupAddress, placeId: draft.pickupPlaceId, pin: draft.pickupPin }}
                   onChange={setPickup}
+                  near={near}
                   placeholder="Address, hotel, or airport"
                 />
               </div>
@@ -324,6 +341,7 @@ export function BookingWidget({
                     bare
                     value={{ address: draft.dropoffAddress, placeId: draft.dropoffPlaceId, pin: draft.dropoffPin }}
                     onChange={setDropoff}
+                    near={near}
                     placeholder="Address, hotel, or airport"
                   />
                 </div>
@@ -375,8 +393,8 @@ export function BookingWidget({
               <DateField
                 label="Return date"
                 value={ret.date}
-                min={pickup.date || todayAt(dropoffZone)}
-                today={todayAt(dropoffZone)}
+                min={pickup.date || todayAt(dropoffZone ?? timeZone)}
+                today={todayAt(dropoffZone ?? timeZone)}
                 onChange={(d) => set("returnAt", joinDT(d, ret.time))}
               />
               <TimeField
@@ -416,16 +434,21 @@ export function BookingWidget({
                 </SelectContent>
               </Select>
               <Input className="bg-card" placeholder="Flight # (e.g. UA 837)" maxLength={12} value={draft.flightNumber} onChange={(e) => set("flightNumber", e.target.value)} />
-              <Select value={draft.terminal} onValueChange={(v) => set("terminal", v)}>
-                <SelectTrigger className="bg-card"><SelectValue placeholder="Terminal" /></SelectTrigger>
-                <SelectContent>
-                  {AIRPORTS.flatMap((ap) =>
-                    ap.terminals.map((t) => (
-                      <SelectItem key={`${ap.code}-${t}`} value={`${ap.code} · ${t}`}>{ap.code} · {t}</SelectItem>
-                    )),
-                  )}
-                </SelectContent>
-              </Select>
+              {terminalAirports.length > 0 ? (
+                <Select value={draft.terminal} onValueChange={(v) => set("terminal", v)}>
+                  <SelectTrigger className="bg-card"><SelectValue placeholder="Terminal" /></SelectTrigger>
+                  <SelectContent>
+                    {terminalAirports.flatMap((ap) =>
+                      ap.terminals.map((t) => (
+                        <SelectItem key={`${ap.code}-${t}`} value={`${ap.code} · ${t}`}>{ap.code} · {t}</SelectItem>
+                      )),
+                    )}
+                  </SelectContent>
+                </Select>
+              ) : (
+                // We keep no terminal list for this city's airports.
+                <Input className="bg-card" placeholder="Terminal (optional)" maxLength={60} value={draft.terminal} onChange={(e) => set("terminal", e.target.value)} />
+              )}
             </div>
           )}
 
@@ -441,7 +464,7 @@ export function BookingWidget({
           {error && <p className="text-sm font-medium text-destructive">{error}</p>}
 
           <Button variant="gold" className="mt-1 h-12 w-full rounded-xl text-sm" onClick={submit} disabled={loading}>
-            {loading ? "Getting your quote…" : "Search"}
+            {loading ? "Getting your quote…" : submitLabel}
             <ArrowRight className="h-4 w-4" />
           </Button>
 

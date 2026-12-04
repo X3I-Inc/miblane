@@ -6,12 +6,15 @@ import { ChevronDown, Menu, Phone, X } from "lucide-react";
 import { Logo } from "./logo";
 import { Button } from "@/components/ui/button";
 import { SIGNATURE_EVENTS } from "@/lib/events-data";
+import { DESTINATIONS } from "@/lib/destinations";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
   label: string;
   href?: string;
   children?: { label: string; href: string }[];
+  /** Lay the children out in two columns (long lists). */
+  twoColumns?: boolean;
 }
 
 export const NAV: NavItem[] = [
@@ -34,6 +37,14 @@ export const NAV: NavItem[] = [
     children: SIGNATURE_EVENTS.map((e) => ({
       label: e.name,
       href: `/events/${e.slug}`,
+    })),
+  },
+  {
+    label: "Top destinations",
+    twoColumns: true,
+    children: DESTINATIONS.map((d) => ({
+      label: `${d.name}, ${d.state}`,
+      href: `/destinations/${d.slug}`,
     })),
   },
   { label: "About", href: "/about" },
@@ -60,8 +71,18 @@ export function Navbar({ phone }: { phone: string }) {
                   {item.label}
                   <ChevronDown className="h-4 w-4 transition-transform group-hover:rotate-180" />
                 </button>
-                <div className="invisible absolute left-0 top-full w-72 translate-y-1 pt-3 opacity-0 transition-all group-hover:visible group-hover:translate-y-0 group-hover:opacity-100">
-                  <div className="max-h-[70vh] overflow-y-auto rounded-xl border bg-card p-1.5 shadow-card">
+                <div
+                  className={cn(
+                    "invisible absolute left-0 top-full translate-y-1 pt-3 opacity-0 transition-all group-hover:visible group-hover:translate-y-0 group-hover:opacity-100",
+                    item.twoColumns ? "w-[28rem]" : "w-72",
+                  )}
+                >
+                  <div
+                    className={cn(
+                      "max-h-[70vh] overflow-y-auto rounded-xl border bg-card p-1.5 shadow-card",
+                      item.twoColumns && "grid grid-cols-2",
+                    )}
+                  >
                     {item.children.map((c) => (
                       <Link
                         key={c.href}
@@ -132,7 +153,7 @@ export function Navbar({ phone }: { phone: string }) {
                     />
                   </button>
                   {expanded === item.label && (
-                    <div className="ml-3 border-l pl-3">
+                    <div className={cn("ml-3 border-l pl-3", item.twoColumns && "grid grid-cols-2")}>
                       {item.children.map((c) => (
                         <Link
                           key={c.href}

@@ -6,7 +6,8 @@
  * unit-testable, and identical between quote preview and final charge.
  */
 
-import { round2 } from "./utils";
+import { SF_TIME_ZONE, round2 } from "./utils";
+import { isTimeZone } from "./trip-time";
 
 export type PricingRuleType =
   | "BASE_FARE"
@@ -52,6 +53,8 @@ export interface QuoteInput {
   distanceMeters?: number;
   durationSeconds?: number;
   pickupAt: Date;
+  /** The pickup's IANA zone. Peak windows are read on its clock; San Francisco's when unknown. */
+  timeZone?: string;
   hours?: number;
   isAirport?: boolean;
   meetAndGreet?: boolean;
@@ -108,19 +111,28 @@ function findRule(
   );
 }
 
-// Peak windows are San Francisco wall-clock times, whatever zone the server runs in.
-const PACIFIC_CLOCK = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/Los_Angeles",
-  weekday: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
+// Peak windows are wall-clock times at the pickup (7 AM rush hour in Miami is
+// 7 AM there), whatever zone the server runs in.
+const clocks = new Map<string, Intl.DateTimeFormat>();
+function clockIn(zone: string): Intl.DateTimeFormat {
+  let clock = clocks.get(zone);
+  if (!clock) {
+    clock = new Intl.DateTimeFormat("en-US", {
+      timeZone: zone,
+      weekday: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    });
+    clocks.set(zone, clock);
+  }
+  return clock;
+}
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-function isPeak(rule: PricingRuleInput, at: Date): boolean {
+function isPeak(rule: PricingRuleInput, at: Date, zone: string): boolean {
   if (rule.peakStartMin == null || rule.peakEndMin == null) return false;
-  const parts = PACIFIC_CLOCK.formatToParts(at);
+  const parts = clockIn(zone).formatToParts(at);
   const part = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((p) => p.type === type)?.value ?? "";
   const day = WEEKDAYS.indexOf(part("weekday"));
@@ -262,7 +274,8 @@ export function calculateQuote(
 
   // Peak hour multiplier (applied to running subtotal)
   // Match the time first so every window can apply; only one is ever charged.
-  const activeWindows = rules.filter((r) => isPeak(r, input.pickupAt));
+  const zone = isTimeZone(input.timeZone) ? input.timeZone : SF_TIME_ZONE;
+  const activeWindows = rules.filter((r) => isPeak(r, input.pickupAt, zone));
   const peakRule = findRule(activeWindows, "PEAK_HOUR_MULTIPLIER", cls);
   if (peakRule) {
     const extra = round2(subtotal * (peakRule.value - 1));

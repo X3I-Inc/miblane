@@ -52,6 +52,7 @@ function priceVehicle(
       distanceMeters: trip.distanceMeters,
       durationSeconds: trip.durationSeconds,
       pickupAt: new Date(trip.pickupAt),
+      timeZone: trip.pickup.timeZone,
       hours: trip.hours,
       isAirport: trip.isAirport,
       meetAndGreet: options.meetAndGreet,
