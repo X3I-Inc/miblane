@@ -222,7 +222,7 @@ export function VehiclePicker({
               {/* Capacity and price share a row, to keep the cards short
                   enough for Continue to show below them on a laptop. */}
               <div className="mt-auto flex items-end justify-between gap-3 pt-2">
-                <div className="flex flex-wrap items-center gap-x-4 text-xs text-muted-foreground">
+                <div className="flex shrink-0 items-center gap-x-3 whitespace-nowrap text-xs text-muted-foreground">
                   <span className="flex items-center gap-1" title="Passengers">
                     <Users className="h-3.5 w-3.5" /> {range(g.passengersMin, g.passengersMax)}
                     <span className="sr-only">passengers</span>
@@ -232,9 +232,9 @@ export function VehiclePicker({
                     <span className="sr-only">bags</span>
                   </span>
                 </div>
-                <div className="text-right">
+                <div className="min-w-0 text-right">
                   <div className="font-serif text-lg font-semibold leading-tight">{formatCurrency(g.price)}</div>
-                  <div className="text-[11px] text-muted-foreground">Ride price · tip not included</div>
+                  <div className="whitespace-nowrap text-[11px] text-muted-foreground">Tip not included</div>
                 </div>
               </div>
             </div>
