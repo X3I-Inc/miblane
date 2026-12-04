@@ -23,7 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { AIRLINES, AIRPORTS, MIN_ADVANCE_HOURS } from "@/lib/constants";
+import { AIRLINES, AIRPORTS } from "@/lib/constants";
 import {
   draftToParams,
   emptyDraft,
@@ -32,6 +32,14 @@ import {
 } from "@/lib/booking-draft";
 import { cn } from "@/lib/utils";
 import { LOCAL_TIMES_NOTE, fromWallTime, timeZoneName, wallTimeIn } from "@/lib/trip-time";
+import {
+  joinDT,
+  missingTripDetail,
+  returnAfterPickupMove,
+  splitDT,
+  tripTimeError,
+} from "@/lib/trip-form";
+import { CounterBox } from "./counter-box";
 import { usePlaceTimeZone } from "./use-place-time-zone";
 import type { LatLngLiteral } from "@/lib/geo-bias";
 
@@ -40,88 +48,6 @@ const TABS: { value: BookingType; label: string }[] = [
   { value: "ROUND_TRIP", label: "Roundtrip" },
   { value: "HOURLY", label: "Hourly" },
 ];
-
-/**
- * pickupAt/returnAt are the clock times at the pickup and at the drop-off,
- * with no timezone. The server turns them into instants using each place's
- * own zone, so the customer's browser timezone never matters, and changing
- * a place keeps the time they chose.
- */
-function splitDT(v: string) {
-  const [date = "", time = ""] = v.split("T");
-  return { date, time };
-}
-function joinDT(date: string, time: string) {
-  return date ? `${date}T${time || "12:00"}` : "";
-}
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-/** Milliseconds of a wall-clock time, compared only with other wall-clock times. */
-const wallMs = (wall: string) => Date.parse(`${wall}:00Z`);
-/** A wall-clock "YYYY-MM-DDTHH:mm" moved by `ms`, with no timezone involved. */
-function shiftWall(wall: string, ms: number): string {
-  return new Date(wallMs(wall) + ms).toISOString().slice(0, 16);
-}
-
-/**
- * The return after the pickup moves. A return the new pickup would reach or
- * pass keeps the time the customer chose and the same number of days after
- * the pickup as before (a day later still if that isn't after the pickup).
- */
-function returnAfterPickupMove(prevPickup: string, nextPickup: string, returnAt: string): string {
-  if (!returnAt || !nextPickup || returnAt > nextPickup) return returnAt;
-  const dayOf = (wall: string) => wallMs(`${splitDT(wall).date}T00:00`);
-  const daysAfter =
-    prevPickup && prevPickup < returnAt
-      ? Math.round((dayOf(returnAt) - dayOf(prevPickup)) / DAY_MS)
-      : 0;
-  const date = shiftWall(`${splitDT(nextPickup).date}T00:00`, daysAfter * DAY_MS).slice(0, 10);
-  const moved = joinDT(date, splitDT(returnAt).time);
-  return moved > nextPickup ? moved : shiftWall(moved, DAY_MS);
-}
-
-function CounterBox({
-  label,
-  icon: Icon,
-  value,
-  min,
-  max,
-  onChange,
-}: {
-  label: string;
-  icon: typeof Users;
-  value: number;
-  min: number;
-  max: number;
-  onChange: (v: number) => void;
-}) {
-  return (
-    <div className="rounded-xl bg-secondary/70 px-3.5 py-2">
-      <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-        <Icon className="h-3 w-3" /> {label}
-      </div>
-      <div className="mt-0.5 flex items-center justify-between">
-        <button
-          type="button"
-          onClick={() => onChange(Math.max(min, value - 1))}
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-background text-base text-muted-foreground shadow-sm hover:text-foreground"
-          aria-label={`Decrease ${label}`}
-        >
-          −
-        </button>
-        <span className="text-sm font-bold">{value}</span>
-        <button
-          type="button"
-          onClick={() => onChange(Math.min(max, value + 1))}
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-background text-base text-muted-foreground shadow-sm hover:text-foreground"
-          aria-label={`Increase ${label}`}
-        >
-          +
-        </button>
-      </div>
-    </div>
-  );
-}
 
 export function BookingWidget({
   controlledType,
@@ -225,26 +151,10 @@ export function BookingWidget({
   const submit = async () => {
     setError(null);
     setUnpicked(null);
-    if (!draft.pickupAddress.trim()) return setError("Please enter a pickup location.");
-    if (!isHourly && !draft.dropoffAddress.trim())
-      return setError("Please enter a drop-off location.");
-    if (!draft.pickupAt || !pickup.date) return setError("Please choose a pickup date and time.");
-
-    // Until a zone is known, the server checks these against the real one.
-    const pickupTime = pickupZone ? fromWallTime(draft.pickupAt, pickupZone) : undefined;
-    if (pickupTime === null)
-      return setError("That pickup time doesn't exist there on that date (clocks change). Please choose another time.");
-    if (pickupTime && pickupTime.getTime() < Date.now() + MIN_ADVANCE_HOURS * 60 * 60 * 1000)
-      return setError(`Bookings must be made at least ${MIN_ADVANCE_HOURS} hours in advance. Please choose a later pickup time.`);
-
-    if (isRoundTrip) {
-      if (!draft.returnAt || !ret.date) return setError("Please choose a return date and time.");
-      const returnTime = dropoffZone ? fromWallTime(draft.returnAt, dropoffZone) : undefined;
-      if (returnTime === null)
-        return setError("That return time doesn't exist there on that date (clocks change). Please choose another time.");
-      if (pickupTime && returnTime && returnTime <= pickupTime)
-        return setError("Return date/time must be after pickup.");
-    }
+    const problem =
+      missingTripDetail(draft) ??
+      tripTimeError(draft, { pickup: pickupZone, dropoff: isRoundTrip ? dropoffZone : undefined });
+    if (problem) return setError(problem);
 
     setLoading(true);
     const toPick = (
