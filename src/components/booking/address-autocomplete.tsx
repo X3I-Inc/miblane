@@ -1,12 +1,12 @@
 "use client";
 
-import { useRef } from "react";
-import { Autocomplete } from "@react-google-maps/api";
+import { useEffect, useRef } from "react";
 import { MapPin } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useMaps } from "./maps-loader";
 import { searchBounds, type LatLngLiteral } from "@/lib/geo-bias";
 import { formatPlaceAddress } from "@/lib/place-address";
+import { shouldSuggest } from "@/lib/suggest";
 
 export interface PlaceValue {
   address: string;
@@ -38,8 +38,11 @@ export function AddressAutocomplete({
 }) {
   const { isLoaded } = useMaps();
   const acRef = useRef<google.maps.places.Autocomplete | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  // The listener reads the latest props without rebinding Google.
+  const onPickRef = useRef<() => void>(() => {});
 
-  const handlePlaceChanged = () => {
+  onPickRef.current = () => {
     const place = acRef.current?.getPlace();
     if (!place) return;
     if (!place.place_id) {
@@ -59,8 +62,53 @@ export function AddressAutocomplete({
     });
   };
 
+  const active = isLoaded && shouldSuggest(value.address);
+  const nearKey = near ? `${near.lat},${near.lng}` : "";
+
+  // Google asks for suggestions on every keystroke once attached, so attach
+  // only from the third character, and detach again below it.
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!active || !input) return;
+    const box = searchBounds(near);
+    const before = new Set(document.querySelectorAll(".pac-container"));
+    const ac = new google.maps.places.Autocomplete(input, {
+      componentRestrictions: { country: ["us"] },
+      fields: ["place_id", "formatted_address", "address_components", "geometry.location", "name"],
+      // Only a lean: addresses outside the box still come up.
+      strictBounds: false,
+      ...(box && {
+        bounds: new google.maps.LatLngBounds(
+          { lat: box.south, lng: box.west },
+          { lat: box.north, lng: box.east },
+        ),
+      }),
+    });
+    acRef.current = ac;
+    // Google adds this field's dropdown to <body> as it attaches.
+    const own = Array.from(document.querySelectorAll(".pac-container")).filter(
+      (el) => !before.has(el),
+    );
+    const listener = ac.addListener("place_changed", () => onPickRef.current());
+    // Show suggestions for the text already typed, not from the next key.
+    if (document.activeElement === input) {
+      google.maps.event.trigger(input, "focus", {});
+      google.maps.event.trigger(input, "keydown", { keyCode: 0 });
+    }
+    return () => {
+      listener.remove();
+      google.maps.event.clearInstanceListeners(ac);
+      google.maps.event.clearInstanceListeners(input);
+      acRef.current = null;
+      // Each attach adds its own dropdown to <body>; remove this one's.
+      own.forEach((el) => el.remove());
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- near is keyed by nearKey
+  }, [active, nearKey]);
+
   const field = bare ? (
     <Input
+      ref={inputRef}
       id={id}
       className="h-auto border-0 bg-transparent px-0 py-0 text-sm font-medium shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
       placeholder={placeholder}
@@ -72,6 +120,7 @@ export function AddressAutocomplete({
     <div className="relative">
       <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gold" />
       <Input
+        ref={inputRef}
         id={id}
         className="pl-9"
         placeholder={placeholder}
@@ -82,29 +131,5 @@ export function AddressAutocomplete({
     </div>
   );
 
-  if (!isLoaded) return field;
-
-  return (
-    <Autocomplete
-      onLoad={(ac) => {
-        acRef.current = ac;
-        ac.setComponentRestrictions({ country: ["us"] });
-        const box = searchBounds(near);
-        if (box) {
-          ac.setBounds(
-            new google.maps.LatLngBounds(
-              { lat: box.south, lng: box.west },
-              { lat: box.north, lng: box.east },
-            ),
-          );
-        }
-        // Only a lean: addresses outside the box still come up.
-        ac.setOptions({ strictBounds: false });
-      }}
-      onPlaceChanged={handlePlaceChanged}
-      fields={["place_id", "formatted_address", "address_components", "geometry.location", "name"]}
-    >
-      {field}
-    </Autocomplete>
-  );
+  return field;
 }
