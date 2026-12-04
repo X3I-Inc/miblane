@@ -144,7 +144,7 @@ export function VehiclePicker({
           role="radiogroup"
           aria-label="Bus"
           aria-busy={updating}
-          className={cn("grid gap-4 sm:grid-cols-2", updating && "opacity-60")}
+          className={cn("grid gap-3 sm:grid-cols-2", updating && "opacity-60")}
         >
           {quotes.map((q) => {
             const isSel = q.vehicle.id === selectedId;
@@ -161,10 +161,10 @@ export function VehiclePicker({
                   images={q.vehicle.gallery?.length ? q.vehicle.gallery : [q.vehicle.imageUrl]}
                   alt={q.vehicle.name}
                   sizes={IMAGE_SIZES}
-                  className="aspect-[2/1] w-full sm:aspect-[16/10]"
+                  className="aspect-[5/2] w-full"
                   overlay={shortfall && <CapacityNote text={shortfall} />}
                 />
-                <div className="flex flex-1 flex-col p-4">
+                <div className="flex flex-1 flex-col px-4 pb-3 pt-2.5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="font-serif text-lg font-semibold">{q.vehicle.name}</div>
                     {isSel && <SelectedMark />}
@@ -187,7 +187,7 @@ export function VehiclePicker({
       role="radiogroup"
       aria-label="Vehicle"
       aria-busy={updating}
-      className={cn("grid gap-4 sm:grid-cols-2", updating && "opacity-60")}
+      className={cn("grid gap-3 sm:grid-cols-2", updating && "opacity-60")}
     >
       {groups.map((g) => {
         const isSel = g.memberIds.includes(selectedId ?? "");
@@ -203,18 +203,18 @@ export function VehiclePicker({
               images={g.gallery}
               alt={g.label}
               sizes={IMAGE_SIZES}
-              className="aspect-[2/1] w-full sm:aspect-[16/10]"
+              className="aspect-[5/2] w-full"
               overlay={g.shortfall && <CapacityNote text={g.shortfall} />}
             />
-            <div className="flex flex-1 flex-col p-4">
+            <div className="flex flex-1 flex-col px-4 pb-3 pt-2.5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="font-serif text-lg font-semibold">{g.label}</div>
-                  <div className="text-xs text-muted-foreground">{g.description}</div>
+                  <div className="font-serif text-base font-semibold">{g.label}</div>
+                  <div className="line-clamp-1 text-xs text-muted-foreground">{g.description}</div>
                 </div>
                 {isSel && <SelectedMark />}
               </div>
-              <div className="mb-3 mt-2 flex flex-wrap items-center gap-x-4 text-xs text-muted-foreground">
+              <div className="mb-2 mt-1.5 flex flex-wrap items-center gap-x-4 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1" title="Passengers">
                   <Users className="h-3.5 w-3.5" /> {range(g.passengersMin, g.passengersMax)}
                   <span className="sr-only">passengers</span>
@@ -224,9 +224,9 @@ export function VehiclePicker({
                   <span className="sr-only">bags</span>
                 </span>
               </div>
-              <div className="mt-auto flex items-end justify-between gap-3 border-t pt-3">
+              <div className="mt-auto flex items-end justify-between gap-3 border-t pt-2">
                 <div>
-                  <div className="font-serif text-xl font-semibold">{formatCurrency(g.price)}</div>
+                  <div className="font-serif text-lg font-semibold">{formatCurrency(g.price)}</div>
                   <div className="text-[11px] text-muted-foreground">Ride price · tip not included</div>
                 </div>
               </div>

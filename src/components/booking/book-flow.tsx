@@ -1152,46 +1152,46 @@ export function BookFlow() {
                 updating={loading || !tripUpToDate}
               />
             )}
-          </section>
-        </div>
 
-        <div className="mt-8 border-t pt-6">
-          {blocker && (
-            <p
-              aria-live="polite"
-              className={cn(
-                "mb-3 text-center text-sm",
-                triedContinue && blocker === tripProblem ? "text-destructive" : "text-muted-foreground",
+            <div className="mt-5">
+              {blocker && (
+                <p
+                  aria-live="polite"
+                  className={cn(
+                    "mb-3 text-center text-sm",
+                    triedContinue && blocker === tripProblem ? "text-destructive" : "text-muted-foreground",
+                  )}
+                >
+                  {blocker}
+                </p>
               )}
-            >
-              {blocker}
-            </p>
-          )}
-          <Button
-            variant="gold"
-            size="lg"
-            className="h-12 w-full rounded-xl"
-            onClick={goToCheckout}
-            disabled={checking}
-          >
-            {checking ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" /> Checking your trip…
-              </>
-            ) : (
-              <>
-                Continue <ArrowRight className="h-4 w-4" />
-              </>
-            )}
-          </Button>
-          <div className="mt-3 text-center">
-            <Link
-              href="/"
-              className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-            >
-              <ArrowLeft className="h-4 w-4" /> Home
-            </Link>
-          </div>
+              <Button
+                variant="gold"
+                size="lg"
+                className="h-12 w-full rounded-xl"
+                onClick={goToCheckout}
+                disabled={checking}
+              >
+                {checking ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" /> Checking your trip…
+                  </>
+                ) : (
+                  <>
+                    Continue <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
+              </Button>
+              <div className="mt-3 text-center">
+                <Link
+                  href="/"
+                  className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+                >
+                  <ArrowLeft className="h-4 w-4" /> Home
+                </Link>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
     </MapsProvider>
