@@ -1084,28 +1084,35 @@ export function BookFlow() {
   return (
     <MapsProvider>
       <div>
-        <h1 className="font-serif text-3xl font-semibold sm:text-4xl">Let&apos;s plan your trip</h1>
-        {lostNote && <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{lostNote}</p>}
-
-        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
-          <TripPlanner
-            draft={edit}
-            setDraft={setEdit}
-            pickupZone={pickupZone}
-            dropoffZone={dropoffZone}
-            showAirportTab={showAirportTab}
-            routeText={routeText}
-            routeUpdating={loading || !tripUpToDate}
-            problem={timeProblem ?? (triedContinue ? missingDetail : null)}
-            unpicked={unpickedShown}
-            onPlacePicked={onPlacePicked}
-            extras={form}
-            onExtrasChange={(patch) => setForm((f) => ({ ...f, ...patch }))}
-            disabled={checking}
-          />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+          <div className="min-w-0">
+            {/* Same height as the vehicles heading, so both columns start level. */}
+            <h1 className="mb-4 font-serif text-3xl font-semibold leading-tight sm:text-4xl lg:flex lg:h-12 lg:items-center">
+              Let&apos;s plan your trip
+            </h1>
+            {lostNote && <p className="-mt-2 mb-4 text-sm text-muted-foreground">{lostNote}</p>}
+            <TripPlanner
+              draft={edit}
+              setDraft={setEdit}
+              pickupZone={pickupZone}
+              dropoffZone={dropoffZone}
+              showAirportTab={showAirportTab}
+              routeText={routeText}
+              routeUpdating={loading || !tripUpToDate}
+              problem={timeProblem ?? (triedContinue ? missingDetail : null)}
+              unpicked={unpickedShown}
+              onPlacePicked={onPlacePicked}
+              extras={form}
+              onExtrasChange={(patch) => setForm((f) => ({ ...f, ...patch }))}
+              disabled={checking}
+            />
+          </div>
 
           <section aria-labelledby="vehicles-heading" className="min-w-0">
-            <h2 id="vehicles-heading" className="mb-4 font-serif text-2xl font-semibold">
+            <h2
+              id="vehicles-heading"
+              className="mb-4 font-serif text-[1.75rem] font-semibold leading-tight sm:text-[2rem] lg:flex lg:h-12 lg:items-center"
+            >
               {isBusQuote ? "Select Your Bus" : "Select Your Vehicle"}
             </h2>
 
