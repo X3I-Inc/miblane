@@ -1087,7 +1087,7 @@ export function BookFlow() {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
           <div className="min-w-0">
             {/* Same height as the vehicles heading, so both columns start level. */}
-            <h1 className="mb-4 font-serif text-3xl font-semibold leading-tight sm:text-4xl lg:flex lg:h-12 lg:items-center">
+            <h1 className="mb-3 font-serif text-3xl font-semibold leading-tight sm:text-4xl lg:flex lg:h-12 lg:items-center">
               Let&apos;s plan your trip
             </h1>
             {lostNote && <p className="-mt-2 mb-4 text-sm text-muted-foreground">{lostNote}</p>}
@@ -1111,7 +1111,7 @@ export function BookFlow() {
           <section aria-labelledby="vehicles-heading" className="min-w-0">
             <h2
               id="vehicles-heading"
-              className="mb-4 font-serif text-[1.75rem] font-semibold leading-tight sm:text-[2rem] lg:flex lg:h-12 lg:items-center"
+              className="mb-3 font-serif text-[1.75rem] font-semibold leading-tight sm:text-[2rem] lg:flex lg:h-12 lg:items-center"
             >
               {isBusQuote ? "Select Your Bus" : "Select Your Vehicle"}
             </h2>
@@ -1160,7 +1160,7 @@ export function BookFlow() {
               />
             )}
 
-            <div className="mt-5">
+            <div className="mt-3">
               {blocker && (
                 <p
                   aria-live="polite"

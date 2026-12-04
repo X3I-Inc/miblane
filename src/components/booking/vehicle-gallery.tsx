@@ -106,6 +106,7 @@ export function VehicleImageGallery({
   className,
   overlay,
   sizes = "150px",
+  fit = "cover",
 }: {
   images: string[];
   alt: string;
@@ -113,6 +114,8 @@ export function VehicleImageGallery({
   overlay?: React.ReactNode;
   /** next/image sizes hint for how wide the gallery renders. */
   sizes?: string;
+  /** "contain" shows the whole photo, for one whose subject fills the frame. */
+  fit?: "cover" | "contain";
 }) {
   const [i, setI] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -133,7 +136,8 @@ export function VehicleImageGallery({
           fill
           sizes={sizes}
           className={cn(
-            "object-cover transition-opacity duration-300",
+            fit === "contain" ? "object-contain" : "object-cover",
+            "transition-opacity duration-300",
             idx === i ? "opacity-100" : "pointer-events-none opacity-0",
           )}
         />

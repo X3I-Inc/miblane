@@ -21,6 +21,9 @@ const GROUP_SIZE_TIERS = [
   { label: "36 - 56", min: 36, max: 56 },
 ] as const;
 
+/** Classes whose photo must be shown whole rather than cropped to the card. */
+const WHOLE_PHOTO_CATEGORIES = new Set(["SPRINTER_VAN"]);
+
 const IMAGE_SIZES = "(min-width: 1024px) 30vw, (min-width: 640px) 45vw, 100vw";
 
 const range = (min: number, max: number) => (min === max ? `${min}` : `${min}-${max}`);
@@ -203,6 +206,8 @@ export function VehiclePicker({
               images={g.gallery}
               alt={g.label}
               sizes={IMAGE_SIZES}
+              // The van fills its photo top to bottom; cropping cuts its roof and wheels.
+              fit={WHOLE_PHOTO_CATEGORIES.has(g.category) ? "contain" : "cover"}
               className="aspect-[5/2] w-full"
               overlay={g.shortfall && <CapacityNote text={g.shortfall} />}
             />
@@ -214,19 +219,21 @@ export function VehiclePicker({
                 </div>
                 {isSel && <SelectedMark />}
               </div>
-              <div className="mb-2 mt-1.5 flex flex-wrap items-center gap-x-4 text-xs text-muted-foreground">
-                <span className="flex items-center gap-1" title="Passengers">
-                  <Users className="h-3.5 w-3.5" /> {range(g.passengersMin, g.passengersMax)}
-                  <span className="sr-only">passengers</span>
-                </span>
-                <span className="flex items-center gap-1" title="Luggage">
-                  <Briefcase className="h-3.5 w-3.5" /> {range(g.luggageMin, g.luggageMax)}
-                  <span className="sr-only">bags</span>
-                </span>
-              </div>
-              <div className="mt-auto flex items-end justify-between gap-3 border-t pt-2">
-                <div>
-                  <div className="font-serif text-lg font-semibold">{formatCurrency(g.price)}</div>
+              {/* Capacity and price share a row, to keep the cards short
+                  enough for Continue to show below them on a laptop. */}
+              <div className="mt-auto flex items-end justify-between gap-3 pt-2">
+                <div className="flex flex-wrap items-center gap-x-4 text-xs text-muted-foreground">
+                  <span className="flex items-center gap-1" title="Passengers">
+                    <Users className="h-3.5 w-3.5" /> {range(g.passengersMin, g.passengersMax)}
+                    <span className="sr-only">passengers</span>
+                  </span>
+                  <span className="flex items-center gap-1" title="Luggage">
+                    <Briefcase className="h-3.5 w-3.5" /> {range(g.luggageMin, g.luggageMax)}
+                    <span className="sr-only">bags</span>
+                  </span>
+                </div>
+                <div className="text-right">
+                  <div className="font-serif text-lg font-semibold leading-tight">{formatCurrency(g.price)}</div>
                   <div className="text-[11px] text-muted-foreground">Ride price · tip not included</div>
                 </div>
               </div>

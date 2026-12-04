@@ -169,9 +169,6 @@ export function ServiceBookingHero({
             />
           </div>
 
-          <p className="mt-4 text-center text-[13px] text-white/70">
-            Instant fixed quote · No account needed · Free cancellation up to 24h
-          </p>
         </div>
       </div>
     </section>
