@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { MapPin } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useMaps } from "./maps-loader";
 import { searchBounds, type LatLngLiteral } from "@/lib/geo-bias";
 import { formatPlaceAddress } from "@/lib/place-address";
-import { shouldSuggest } from "@/lib/suggest";
+import { moveHighlight, shouldSuggest } from "@/lib/suggest";
+import { cn } from "@/lib/utils";
 
 export interface PlaceValue {
   address: string;
@@ -18,16 +20,18 @@ export interface PlaceValue {
   detailsFailed?: boolean;
 }
 
-/** Google's suggestion dropdowns that belong to a mounted field. */
-const claimedDropdowns = new Set<Element>();
+type Prediction = google.maps.places.AutocompletePrediction;
 
-function findUnclaimedDropdown(): Element | null {
-  return (
-    Array.from(document.querySelectorAll(".pac-container")).find((el) => !claimedDropdowns.has(el)) ??
-    null
-  );
-}
+const DETAIL_FIELDS = ["place_id", "formatted_address", "address_components", "geometry", "name"];
+/** A short pause after the last key, so fast typing is one request. */
+const TYPING_PAUSE_MS = 150;
 
+/**
+ * An address field with Google suggestions. We ask Google ourselves rather
+ * than use its ready-made widget, which searches on every key and can't be
+ * told to wait: here nothing is asked below three characters, and the list
+ * closes as soon as the text is shorter than that.
+ */
 export function AddressAutocomplete({
   value,
   onChange,
@@ -47,112 +51,201 @@ export function AddressAutocomplete({
   near?: LatLngLiteral;
 }) {
   const { isLoaded } = useMaps();
-  const acRef = useRef<google.maps.places.Autocomplete | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  // The listener reads the latest props without rebinding Google.
-  const onPickRef = useRef<() => void>(() => {});
+  const sessionRef = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Only the latest request may fill the list. */
+  const requestRef = useRef(0);
 
-  onPickRef.current = () => {
-    const place = acRef.current?.getPlace();
-    if (!place) return;
-    if (!place.place_id) {
-      // Enter on unpicked text gives a "place" holding only that text. Any
-      // other text is a pick whose details lookup failed.
-      const picked = place.name?.trim();
-      if (picked && picked !== value.address.trim()) {
-        onChange({ address: picked, detailsFailed: true });
-      }
-      return;
-    }
-    const at = place.geometry?.location;
-    onChange({
-      address: formatPlaceAddress(place) || value.address,
-      placeId: place.place_id,
-      pin: at && { lat: at.lat(), lng: at.lng() },
-    });
+  const [predictions, setPredictions] = useState<Prediction[]>([]);
+  const [open, setOpen] = useState(false);
+  const [highlight, setHighlight] = useState(-1);
+  const [rect, setRect] = useState<DOMRect | null>(null);
+
+  const listId = `${id ?? "address"}-suggestions`;
+  const showing = open && predictions.length > 0 && rect !== null;
+
+  const close = useCallback(() => {
+    setOpen(false);
+    setHighlight(-1);
+  }, []);
+
+  const clearSuggestions = useCallback(() => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    requestRef.current++;
+    setPredictions([]);
+    close();
+  }, [close]);
+
+  useEffect(() => () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+  }, []);
+
+  // The list is drawn over the page, so it can't be cut off by a card.
+  useEffect(() => {
+    if (!open) return;
+    const place = () => setRect(inputRef.current?.getBoundingClientRect() ?? null);
+    place();
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => {
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+    };
+  }, [open]);
+
+  const session = () => {
+    sessionRef.current ??= new google.maps.places.AutocompleteSessionToken();
+    return sessionRef.current;
   };
 
-  const active = isLoaded && shouldSuggest(value.address);
-  const nearKey = near ? `${near.lat},${near.lng}` : "";
-
-  // Google asks for suggestions on every keystroke once attached, so attach
-  // only from the third character, and detach again below it.
-  useEffect(() => {
-    const input = inputRef.current;
-    if (!active || !input) return;
-    const box = searchBounds(near);
-    const ac = new google.maps.places.Autocomplete(input, {
-      componentRestrictions: { country: ["us"] },
-      fields: ["place_id", "formatted_address", "address_components", "geometry.location", "name"],
-      // Only a lean: addresses outside the box still come up.
-      strictBounds: false,
-      ...(box && {
-        bounds: new google.maps.LatLngBounds(
-          { lat: box.south, lng: box.west },
-          { lat: box.north, lng: box.east },
-        ),
-      }),
-    });
-    acRef.current = ac;
-    // Google adds this field's dropdown to <body> a moment after attaching.
-    // Catch it, so it can be removed with the field; a dropdown left behind
-    // stays on screen on the next page.
-    let own = findUnclaimedDropdown();
-    const watcher = own
-      ? null
-      : new MutationObserver(() => {
-          own = findUnclaimedDropdown();
-          if (own) {
-            claimedDropdowns.add(own);
-            watcher?.disconnect();
-          }
+  const ask = (text: string) => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    const request = ++requestRef.current;
+    timerRef.current = setTimeout(() => {
+      const box = searchBounds(near);
+      new google.maps.places.AutocompleteService()
+        .getPlacePredictions({
+          input: text,
+          componentRestrictions: { country: ["us"] },
+          sessionToken: session(),
+          // Only a lean: addresses outside the box still come up.
+          ...(box && { locationBias: box }),
+        })
+        .then(({ predictions: found }) => {
+          if (request !== requestRef.current) return;
+          setPredictions(found);
+          setHighlight(-1);
+          setOpen(document.activeElement === inputRef.current);
+        })
+        .catch(() => {
+          // ZERO_RESULTS arrives as an error too; either way, nothing to show.
+          if (request === requestRef.current) setPredictions([]);
         });
-    if (own) claimedDropdowns.add(own);
-    watcher?.observe(document.body, { childList: true });
-    const listener = ac.addListener("place_changed", () => onPickRef.current());
-    // Show suggestions for the text already typed, not from the next key.
-    if (document.activeElement === input) {
-      google.maps.event.trigger(input, "focus", {});
-      google.maps.event.trigger(input, "keydown", { keyCode: 0 });
+    }, TYPING_PAUSE_MS);
+  };
+
+  const type = (text: string) => {
+    onChange({ address: text });
+    if (isLoaded && shouldSuggest(text)) ask(text);
+    else clearSuggestions();
+  };
+
+  const pick = (prediction: Prediction) => {
+    clearSuggestions();
+    onChange({ address: prediction.description });
+    const token = sessionRef.current ?? undefined;
+    // A pick ends the session: the next search starts a new one.
+    sessionRef.current = null;
+    new google.maps.places.PlacesService(document.createElement("div")).getDetails(
+      { placeId: prediction.place_id, fields: DETAIL_FIELDS, sessionToken: token },
+      (place, status) => {
+        if (status !== google.maps.places.PlacesServiceStatus.OK || !place?.place_id) {
+          onChange({ address: prediction.description, detailsFailed: true });
+          return;
+        }
+        const at = place.geometry?.location;
+        onChange({
+          address: formatPlaceAddress(place) || prediction.description,
+          placeId: place.place_id,
+          pin: at && { lat: at.lat(), lng: at.lng() },
+        });
+      },
+    );
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!showing) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      setHighlight((i) => moveHighlight(i, predictions.length, e.key === "ArrowDown" ? 1 : -1));
+    } else if (e.key === "Enter" && highlight >= 0) {
+      e.preventDefault();
+      pick(predictions[highlight]);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      close();
     }
-    return () => {
-      listener.remove();
-      google.maps.event.clearInstanceListeners(ac);
-      google.maps.event.clearInstanceListeners(input);
-      acRef.current = null;
-      watcher?.disconnect();
-      if (own) {
-        claimedDropdowns.delete(own);
-        own.remove();
-      }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- near is keyed by nearKey
-  }, [active, nearKey]);
+  };
+
+  const inputProps = {
+    ref: inputRef,
+    id,
+    placeholder,
+    value: value.address,
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => type(e.target.value),
+    onKeyDown,
+    onFocus: () => {
+      if (predictions.length > 0 && shouldSuggest(value.address)) setOpen(true);
+    },
+    onBlur: close,
+    autoComplete: "off",
+    role: "combobox",
+    "aria-autocomplete": "list" as const,
+    "aria-expanded": showing,
+    "aria-controls": showing ? listId : undefined,
+    "aria-activedescendant": showing && highlight >= 0 ? `${listId}-${highlight}` : undefined,
+  };
 
   const field = bare ? (
     <Input
-      ref={inputRef}
-      id={id}
+      {...inputProps}
       className="h-auto border-0 bg-transparent px-0 py-0 text-sm font-medium shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
-      placeholder={placeholder}
-      value={value.address}
-      onChange={(e) => onChange({ address: e.target.value })}
-      autoComplete="off"
     />
   ) : (
     <div className="relative">
       <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gold" />
-      <Input
-        ref={inputRef}
-        id={id}
-        className="pl-9"
-        placeholder={placeholder}
-        value={value.address}
-        onChange={(e) => onChange({ address: e.target.value })}
-        autoComplete="off"
-      />
+      <Input {...inputProps} className="pl-9" />
     </div>
   );
 
-  return field;
+  const list =
+    showing &&
+    createPortal(
+      <div
+        style={{
+          position: "fixed",
+          top: rect.bottom + 6,
+          left: rect.left,
+          width: Math.max(rect.width, 280),
+        }}
+        className="z-[100] overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-lg"
+      >
+        <ul id={listId} role="listbox" className="max-h-80 overflow-y-auto py-1">
+          {predictions.map((p, i) => (
+            <li
+              key={p.place_id}
+              id={`${listId}-${i}`}
+              role="option"
+              aria-selected={i === highlight}
+              // Keep focus in the field, or the list closes before the click.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pick(p)}
+              onMouseEnter={() => setHighlight(i)}
+              className={cn(
+                "flex cursor-pointer items-start gap-2.5 px-3 py-2.5 text-sm",
+                i === highlight && "bg-accent",
+              )}
+            >
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+              <span className="min-w-0">
+                <span className="font-medium">{p.structured_formatting.main_text}</span>{" "}
+                <span className="text-muted-foreground">{p.structured_formatting.secondary_text}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div className="border-t px-3 py-1.5 text-right text-[11px] text-muted-foreground">
+          powered by Google
+        </div>
+      </div>,
+      document.body,
+    );
+
+  return (
+    <>
+      {field}
+      {list}
+    </>
+  );
 }
