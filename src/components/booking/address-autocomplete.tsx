@@ -18,6 +18,16 @@ export interface PlaceValue {
   detailsFailed?: boolean;
 }
 
+/** Google's suggestion dropdowns that belong to a mounted field. */
+const claimedDropdowns = new Set<Element>();
+
+function findUnclaimedDropdown(): Element | null {
+  return (
+    Array.from(document.querySelectorAll(".pac-container")).find((el) => !claimedDropdowns.has(el)) ??
+    null
+  );
+}
+
 export function AddressAutocomplete({
   value,
   onChange,
@@ -71,7 +81,6 @@ export function AddressAutocomplete({
     const input = inputRef.current;
     if (!active || !input) return;
     const box = searchBounds(near);
-    const before = new Set(document.querySelectorAll(".pac-container"));
     const ac = new google.maps.places.Autocomplete(input, {
       componentRestrictions: { country: ["us"] },
       fields: ["place_id", "formatted_address", "address_components", "geometry.location", "name"],
@@ -85,10 +94,21 @@ export function AddressAutocomplete({
       }),
     });
     acRef.current = ac;
-    // Google adds this field's dropdown to <body> as it attaches.
-    const own = Array.from(document.querySelectorAll(".pac-container")).filter(
-      (el) => !before.has(el),
-    );
+    // Google adds this field's dropdown to <body> a moment after attaching.
+    // Catch it, so it can be removed with the field; a dropdown left behind
+    // stays on screen on the next page.
+    let own = findUnclaimedDropdown();
+    const watcher = own
+      ? null
+      : new MutationObserver(() => {
+          own = findUnclaimedDropdown();
+          if (own) {
+            claimedDropdowns.add(own);
+            watcher?.disconnect();
+          }
+        });
+    if (own) claimedDropdowns.add(own);
+    watcher?.observe(document.body, { childList: true });
     const listener = ac.addListener("place_changed", () => onPickRef.current());
     // Show suggestions for the text already typed, not from the next key.
     if (document.activeElement === input) {
@@ -100,8 +120,11 @@ export function AddressAutocomplete({
       google.maps.event.clearInstanceListeners(ac);
       google.maps.event.clearInstanceListeners(input);
       acRef.current = null;
-      // Each attach adds its own dropdown to <body>; remove this one's.
-      own.forEach((el) => el.remove());
+      watcher?.disconnect();
+      if (own) {
+        claimedDropdowns.delete(own);
+        own.remove();
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- near is keyed by nearKey
   }, [active, nearKey]);
