@@ -302,6 +302,52 @@ export const SERVICES: ServiceContent[] = [
     },
   },
   {
+    slug: "city-to-city",
+    title: "City-to-City Rides",
+    eyebrow: "Long distance · Door to door",
+    metaTitle: "City-to-City Rides — Long-Distance Chauffeur Service from San Francisco",
+    metaDescription:
+      "Private, door-to-door chauffeured rides between cities: San Francisco to Los Angeles, Sacramento, Lake Tahoe, Monterey and beyond. Fixed upfront price, one way or by the hour.",
+    heroHeadline: "The next city, door to door.",
+    heroIntro:
+      "Long-distance rides from your front door to theirs — no terminals, no security lines, no rental counter. Just a chauffeur, a quiet cabin, and a price fixed before you leave.",
+    overview: [
+      "A trip from San Francisco to Sacramento, Lake Tahoe, or Los Angeles rarely starts or ends at an airport. Door to door, a chauffeured ride is often as quick as flying once you count the drive to SFO, security, boarding, and the car on the other end — and every one of those hours is yours to use.",
+      "Take calls, finish the deck, or sleep the whole way. Your chauffeur plans the route, handles traffic and rest stops, and delivers you exactly where you need to be. Book one way at a fixed upfront price, or keep the car by the hour for a day of meetings in another city.",
+    ],
+    benefits: [
+      { icon: "route", title: "Door to door", desc: "Picked up at your address, dropped at theirs — no terminals, transfers, or parking." },
+      { icon: "briefcase", title: "Work or rest", desc: "A quiet, spacious cabin turns hours on the road into hours you can actually use." },
+      { icon: "wallet", title: "Fixed upfront price", desc: "One all-inclusive fare quoted before you book — no surge and no hidden fees." },
+      { icon: "clock", title: "One way or by the hour", desc: "Ride straight through, or keep your chauffeur on hand for the day." },
+    ],
+    features: [
+      "San Francisco to Los Angeles",
+      "Sacramento & Lake Tahoe",
+      "Monterey, Carmel & Napa",
+      "Rest & meal stops on request",
+      "Luggage assistance included",
+      "Sedans, SUVs & Sprinter vans",
+    ],
+    steps: [
+      { title: "Enter both cities", desc: "Add your pickup and drop-off addresses, date, and time for a fixed quote." },
+      { title: "Choose your vehicle", desc: "Pick the sedan, SUV, or van that suits your party and luggage." },
+      { title: "Settle in", desc: "Your chauffeur arrives on time and takes care of every mile between." },
+    ],
+    idealFor: ["Business trips between cities", "Weekends in Tahoe or Napa", "Moving between offices", "Travelers who skip short flights"],
+    faqs: [
+      { q: "Which cities do you drive to?", a: "We regularly drive from the Bay Area to Los Angeles, Sacramento, Lake Tahoe, Monterey, Carmel, Napa, Fresno, and Santa Barbara — and we're happy to quote other destinations on request." },
+      { q: "How is a city-to-city ride priced?", a: "One way rides get a fixed, all-inclusive fare based on your route, quoted before you book — no surge and no hidden fees. If you'd rather keep the car with you, book by the hour instead." },
+      { q: "Can we stop along the way?", a: "Of course. Tell your chauffeur when you'd like a break for coffee, a meal, or a stretch — or add planned stops when you book." },
+      { q: "Is it really faster than flying?", a: "For many trips under about 400 miles, yes. Once you add the ride to the airport, security, boarding, and getting a car at the other end, door-to-door driving often matches the total time — without the hassle." },
+    ],
+    cta: "Book Now",
+    heroImageAlt: "Passenger working in the leather back seat of a chauffeured car with a briefcase beside them",
+    overviewImageAlt: "Black Mercedes sedan and Cadillac Escalade on an open highway at sunset",
+    heroImage: "/cta-interior.jpg",
+    overviewImage: "/innercity-overview.jpg",
+  },
+  {
     slug: "special-tours",
     title: "Special Tours",
     eyebrow: "Napa · Sonoma & beyond",
@@ -610,6 +656,24 @@ export const DEEP_DIVE: Record<string, DeepDive> = {
       {
         heading: "Ready whenever you are",
         body: "Early flights, late dinners, last-minute plans — we're available around the clock. Book ahead or on short notice and a chauffeur will be there, on time, every time.",
+      },
+    ],
+  },
+  "city-to-city": {
+    title: "Long distance, without the airport",
+    lead: "When the destination is a few hours away, the most comfortable way there is often the road — in a private car, with someone else at the wheel.",
+    blocks: [
+      {
+        heading: "Skip the short-haul flight",
+        body: "A one-hour flight to Los Angeles quietly becomes a five-hour day once you add the ride to SFO, security, boarding, and finding a car on landing. A chauffeured ride leaves from your door when you're ready and arrives at your destination's door — no lines, no gate changes, and no luggage limits.",
+      },
+      {
+        heading: "Hours you can use",
+        body: "The miles between cities are yours. Hold calls in a quiet cabin, spread out your documents, or simply recline and rest. You arrive ready for the meeting, the dinner, or the weekend — not worn out from the journey.",
+      },
+      {
+        heading: "One way or by the hour",
+        body: "For a straight run to Sacramento or Lake Tahoe, book one way and get a fixed, upfront price with no hidden fees. For a day of meetings in another city, book by the hour and keep your chauffeur and vehicle with you until it's time to head home.",
       },
     ],
   },

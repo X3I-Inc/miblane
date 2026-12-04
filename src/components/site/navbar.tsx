@@ -14,7 +14,7 @@ interface NavItem {
   children?: { label: string; href: string }[];
 }
 
-const NAV: NavItem[] = [
+export const NAV: NavItem[] = [
   {
     label: "Our services",
     children: [
@@ -22,6 +22,7 @@ const NAV: NavItem[] = [
       { label: "Corporate Travel", href: "/services/corporate-travel" },
       { label: "Group Travel", href: "/services/group-travel" },
       { label: "Innercity & Intercity", href: "/services/innercity-intercity" },
+      { label: "City-to-City Rides", href: "/services/city-to-city" },
       { label: "Special Tours", href: "/services/special-tours" },
       { label: "Chauffeur Services", href: "/services/chauffeur-services" },
       { label: "Ski Transfers", href: "/services/ski-transfers" },
