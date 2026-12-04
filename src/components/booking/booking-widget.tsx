@@ -41,7 +41,7 @@ import {
 } from "@/lib/trip-form";
 import { CounterBox } from "./counter-box";
 import { usePlaceTimeZone } from "./use-place-time-zone";
-import type { LatLngLiteral } from "@/lib/geo-bias";
+import type { SearchArea } from "@/lib/geo-bias";
 
 const TABS: { value: BookingType; label: string }[] = [
   { value: "ONE_WAY", label: "One-way" },
@@ -64,7 +64,7 @@ export function BookingWidget({
   controlledVehicleGroup?: BookingDraft["vehicleGroup"];
   initialDraft?: BookingDraft;
   /** A destination page's city, for address suggestions to lean towards. */
-  near?: LatLngLiteral;
+  near?: SearchArea;
   /** That city's zone, for "today" until a pickup is picked. */
   timeZone?: string;
   /** The airports the terminal picker offers; all of ours when unset. */

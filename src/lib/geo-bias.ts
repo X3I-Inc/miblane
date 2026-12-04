@@ -10,6 +10,12 @@ export interface LatLngLiteral {
   lng: number;
 }
 
+/** A city page's area: its center, and its state so an address that names
+ * another state can still be found. */
+export interface SearchArea extends LatLngLiteral {
+  state?: string;
+}
+
 export interface Bounds {
   south: number;
   west: number;

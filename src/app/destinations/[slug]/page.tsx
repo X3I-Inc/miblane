@@ -85,7 +85,7 @@ export default async function DestinationPage({ params }: { params: Promise<{ sl
           headline={`Premium Car Service in ${d.name}, ${d.state}`}
           serviceTitle={`${d.name}, ${d.state}`}
           passengers="1–12 passengers"
-          near={d.center}
+          near={{ ...d.center, state: d.state }}
           timeZone={d.timeZone}
           airportCodes={d.airports}
           submitLabel="See prices"

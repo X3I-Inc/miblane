@@ -5,9 +5,15 @@ import { createPortal } from "react-dom";
 import { MapPin } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useMaps } from "./maps-loader";
-import { searchBounds, type LatLngLiteral } from "@/lib/geo-bias";
+import { searchBounds, type SearchArea } from "@/lib/geo-bias";
 import { formatPlaceAddress } from "@/lib/place-address";
-import { moveHighlight, shouldSuggest } from "@/lib/suggest";
+import {
+  MIN_LOCAL_SUGGESTIONS,
+  mergeSuggestions,
+  moveHighlight,
+  namesOtherState,
+  shouldSuggest,
+} from "@/lib/suggest";
 import { cn } from "@/lib/utils";
 
 export interface PlaceValue {
@@ -46,9 +52,9 @@ export function AddressAutocomplete({
   id?: string;
   /** Borderless, iconless style for use inside a grouped field container. */
   bare?: boolean;
-  /** A city to lean suggestions towards (a destination page). Otherwise
+  /** A city page's area: suggestions come from there first. Otherwise
    * Google leans to where the customer is, and any US address can come up. */
-  near?: LatLngLiteral;
+  near?: SearchArea;
 }) {
   const { isLoaded } = useMaps();
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -102,26 +108,39 @@ export function AddressAutocomplete({
   const ask = (text: string) => {
     if (timerRef.current) clearTimeout(timerRef.current);
     const request = ++requestRef.current;
-    timerRef.current = setTimeout(() => {
-      const box = searchBounds(near);
-      new google.maps.places.AutocompleteService()
-        .getPlacePredictions({
-          input: text,
-          componentRestrictions: { country: ["us"] },
-          sessionToken: session(),
-          // Only a lean: addresses outside the box still come up.
-          ...(box && { locationBias: box }),
-        })
-        .then(({ predictions: found }) => {
-          if (request !== requestRef.current) return;
-          setPredictions(found);
-          setHighlight(-1);
-          setOpen(document.activeElement === inputRef.current);
-        })
-        .catch(() => {
+    timerRef.current = setTimeout(async () => {
+      const service = new google.maps.places.AutocompleteService();
+      const search = async (area: "inside" | "near" | "anywhere") => {
+        const box = area === "anywhere" ? null : searchBounds(near);
+        try {
+          const { predictions: found } = await service.getPlacePredictions({
+            input: text,
+            componentRestrictions: { country: ["us"] },
+            // One session for every search and the pick, billed as one.
+            sessionToken: session(),
+            ...(box && (area === "inside" ? { locationRestriction: box } : { locationBias: box })),
+          });
+          return found;
+        } catch {
           // ZERO_RESULTS arrives as an error too; either way, nothing to show.
-          if (request === requestRef.current) setPredictions([]);
-        });
+          return [];
+        }
+      };
+
+      // On a city page, the city's places come first, so "SDF" on the New
+      // York page finds the New York one before Louisville's airport. The
+      // rest of the US is asked too when few local places match, or when
+      // the text names another state.
+      const local = near && !namesOtherState(text, near.state ?? "");
+      let found = await search(local ? "inside" : near ? "near" : "anywhere");
+      if (local && found.length < MIN_LOCAL_SUGGESTIONS && request === requestRef.current) {
+        found = mergeSuggestions(found, await search("near"));
+      }
+
+      if (request !== requestRef.current) return;
+      setPredictions(found);
+      setHighlight(-1);
+      setOpen(found.length > 0 && document.activeElement === inputRef.current);
     }, TYPING_PAUSE_MS);
   };
 

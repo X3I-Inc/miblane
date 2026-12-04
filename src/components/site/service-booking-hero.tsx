@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { BookingWidget } from "@/components/booking/booking-widget";
 import type { BookingType, VehicleGroup } from "@/lib/booking-draft";
-import type { LatLngLiteral } from "@/lib/geo-bias";
+import type { SearchArea } from "@/lib/geo-bias";
 import { cn } from "@/lib/utils";
 
 type ServiceCategory = "CHAUFFEUR" | "AIRPORT" | "CHARTER_BUS";
@@ -51,7 +51,7 @@ export function ServiceBookingHero({
   breadcrumbLabel?: string;
   passengers?: string;
   /** A destination page's city: suggestions lean to it, and "today" is its date. */
-  near?: LatLngLiteral;
+  near?: SearchArea;
   timeZone?: string;
   airportCodes?: readonly string[];
   submitLabel?: string;
