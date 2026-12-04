@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
       "port": 3000
+    },
+    {
+      "name": "miblane-dev-no-google",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=", "GOOGLE_MAPS_SERVER_API_KEY=", "npx", "next", "dev", "-p", "3001"],
+      "port": 3001
     }
   ]
 }
