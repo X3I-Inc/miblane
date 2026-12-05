@@ -47,12 +47,3 @@ export function namesOtherState(text: string, homeState: string): boolean {
     return new RegExp(`(^|[\\s,])${code}(\\s+\\d{5})?\\s*$|(^|[\\s,])${code},`).test(text.trim());
   });
 }
-
-/** Local suggestions first, then the rest, without repeats. */
-export function mergeSuggestions<T extends { place_id: string }>(local: T[], wide: T[], max = 5): T[] {
-  const seen = new Set(local.map((p) => p.place_id));
-  return [...local, ...wide.filter((p) => !seen.has(p.place_id))].slice(0, max);
-}
-
-/** Fewer local suggestions than this, and the rest of the US is asked too. */
-export const MIN_LOCAL_SUGGESTIONS = 3;

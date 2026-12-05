@@ -8,8 +8,6 @@ import { useMaps } from "./maps-loader";
 import { searchBounds, type SearchArea } from "@/lib/geo-bias";
 import { formatPlaceAddress } from "@/lib/place-address";
 import {
-  MIN_LOCAL_SUGGESTIONS,
-  mergeSuggestions,
   moveHighlight,
   namesOtherState,
   shouldSuggest,
@@ -67,9 +65,13 @@ export function AddressAutocomplete({
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(-1);
   const [rect, setRect] = useState<DOMRect | null>(null);
+  /** The list holds only the city page's area, so it offers the whole US. */
+  const [onlyLocal, setOnlyLocal] = useState(false);
+  /** The customer asked for the whole US; kept until the field is cleared. */
+  const [wide, setWide] = useState(false);
 
   const listId = `${id ?? "address"}-suggestions`;
-  const showing = open && predictions.length > 0 && rect !== null;
+  const showing = open && (predictions.length > 0 || onlyLocal) && rect !== null;
 
   const close = useCallback(() => {
     setOpen(false);
@@ -80,6 +82,8 @@ export function AddressAutocomplete({
     if (timerRef.current) clearTimeout(timerRef.current);
     requestRef.current++;
     setPredictions([]);
+    setOnlyLocal(false);
+    setWide(false);
     close();
   }, [close]);
 
@@ -105,43 +109,40 @@ export function AddressAutocomplete({
     return sessionRef.current;
   };
 
-  const ask = (text: string) => {
+  /** One request per pause in typing: never a second one behind it. */
+  const ask = (text: string, wholeUs = wide) => {
     if (timerRef.current) clearTimeout(timerRef.current);
     const request = ++requestRef.current;
+    // On a city page, only the city's area, so "SDF" on the New York page
+    // finds New York places rather than Louisville's airport. Text that
+    // names another state, or a tap on "Search all of the US", leans to the
+    // city but searches everywhere.
+    const local = !!near && !wholeUs && !namesOtherState(text, near.state ?? "");
     timerRef.current = setTimeout(async () => {
-      const service = new google.maps.places.AutocompleteService();
-      const search = async (area: "inside" | "near" | "anywhere") => {
-        const box = area === "anywhere" ? null : searchBounds(near);
-        try {
-          const { predictions: found } = await service.getPlacePredictions({
-            input: text,
-            componentRestrictions: { country: ["us"] },
-            // One session for every search and the pick, billed as one.
-            sessionToken: session(),
-            ...(box && (area === "inside" ? { locationRestriction: box } : { locationBias: box })),
-          });
-          return found;
-        } catch {
-          // ZERO_RESULTS arrives as an error too; either way, nothing to show.
-          return [];
-        }
-      };
-
-      // On a city page, the city's places come first, so "SDF" on the New
-      // York page finds the New York one before Louisville's airport. The
-      // rest of the US is asked too when few local places match, or when
-      // the text names another state.
-      const local = near && !namesOtherState(text, near.state ?? "");
-      let found = await search(local ? "inside" : near ? "near" : "anywhere");
-      if (local && found.length < MIN_LOCAL_SUGGESTIONS && request === requestRef.current) {
-        found = mergeSuggestions(found, await search("near"));
+      const box = searchBounds(near);
+      let found: Prediction[] = [];
+      try {
+        ({ predictions: found } = await new google.maps.places.AutocompleteService().getPlacePredictions({
+          input: text,
+          componentRestrictions: { country: ["us"] },
+          // One session for every search and the pick, billed as one.
+          sessionToken: session(),
+          ...(box && (local ? { locationRestriction: box } : { locationBias: box })),
+        }));
+      } catch {
+        // ZERO_RESULTS arrives as an error too; either way, nothing to show.
       }
-
       if (request !== requestRef.current) return;
       setPredictions(found);
+      setOnlyLocal(local);
       setHighlight(-1);
-      setOpen(found.length > 0 && document.activeElement === inputRef.current);
+      setOpen((found.length > 0 || local) && document.activeElement === inputRef.current);
     }, TYPING_PAUSE_MS);
+  };
+
+  const searchWholeUs = () => {
+    setWide(true);
+    ask(value.address, true);
   };
 
   const type = (text: string) => {
@@ -230,7 +231,7 @@ export function AddressAutocomplete({
         }}
         className="z-[100] overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-lg"
       >
-        <ul id={listId} role="listbox" className="max-h-80 overflow-y-auto py-1">
+        <ul id={listId} role="listbox" className={cn("max-h-80 overflow-y-auto", predictions.length > 0 && "py-1")}>
           {predictions.map((p, i) => (
             <li
               key={p.place_id}
@@ -254,6 +255,16 @@ export function AddressAutocomplete({
             </li>
           ))}
         </ul>
+        {onlyLocal && (
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={searchWholeUs}
+            className="flex min-h-11 w-full items-center gap-2.5 border-t px-3 py-2 text-left text-sm font-medium text-gold hover:bg-accent"
+          >
+            {predictions.length === 0 ? "Nothing nearby. " : "Not here? "}Search all of the US
+          </button>
+        )}
         <div className="border-t px-3 py-1.5 text-right text-[11px] text-muted-foreground">
           powered by Google
         </div>

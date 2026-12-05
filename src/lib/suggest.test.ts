@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   MIN_SUGGEST_CHARS,
-  mergeSuggestions,
   moveHighlight,
   namesOtherState,
   shouldSuggest,
@@ -60,17 +59,5 @@ describe("namesOtherState", () => {
   it("doesn't read a state inside a longer state name", () => {
     expect(namesOtherState("Charleston West Virginia", "VA")).toBe(true);
     expect(namesOtherState("Little Rock Arkansas", "AR")).toBe(false);
-  });
-});
-
-describe("mergeSuggestions", () => {
-  const p = (id: string) => ({ place_id: id });
-  it("keeps local results first and drops repeats", () => {
-    expect(mergeSuggestions([p("a"), p("b")], [p("b"), p("c"), p("d")]).map((x) => x.place_id)).toEqual([
-      "a", "b", "c", "d",
-    ]);
-  });
-  it("stops at five", () => {
-    expect(mergeSuggestions([p("1"), p("2")], [p("3"), p("4"), p("5"), p("6")])).toHaveLength(5);
   });
 });
